@@ -73,3 +73,22 @@ signature check against a key you trust establishes authenticity, and `exp`/`nbf
 that check has passed. Servers should pin the expected algorithm rather than trusting the token's
 own `alg`. Avoid pasting production private keys into any tool, this one included — use the built-in
 test key generator instead.
+
+## Deploying
+
+The repository ships `.github/workflows/pages.yml`, which publishes the root of the default branch
+to GitHub Pages on every push. GitHub Pages has to be switched on once by a repository admin —
+the Actions token is not permitted to create the Pages site itself:
+
+- **GitHub Actions source** — *Settings → Pages → Build and deployment → Source: GitHub Actions*.
+  Then re-run the workflow (*Actions → Deploy jwtforge to GitHub Pages → Run workflow*) or push again.
+  If the run fails with `Resource not accessible by integration`, also set
+  *Settings → Actions → General → Workflow permissions* to **Read and write permissions**.
+- **Branch source** — *Settings → Pages → Source: Deploy from a branch*, pick this repository's
+  default branch and the `/ (root)` folder. Nothing needs building, so this publishes `index.html`
+  as-is; `.nojekyll` is already committed.
+
+The site is then served at `https://<owner>.github.io/jwtforge/`.
+
+Because the application is a single self-contained file, hosting is optional: downloading
+`index.html` and opening it locally gives exactly the same result.
