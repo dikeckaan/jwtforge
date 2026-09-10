@@ -1,0 +1,3820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="jwtforge — an offline, single-file JWT workbench. Decode, inspect, verify and sign JSON Web Tokens entirely in your browser.">
+<meta name="referrer" content="no-referrer">
+<title>jwtforge — offline JWT workbench</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Crect x='5' y='7' width='22' height='4.6' rx='2.3' fill='%234f9cf9'/%3E%3Crect x='5' y='13.7' width='22' height='4.6' rx='2.3' fill='%23b083f0'/%3E%3Crect x='5' y='20.4' width='13' height='4.6' rx='2.3' fill='%233fb950'/%3E%3C/svg%3E">
+<style>
+/* =========================================================================
+   jwtforge — styles
+   1. Design tokens          2. Reset / base        3. Layout shell
+   4. Controls               5. Editors             6. Panels & cards
+   7. Diagnostics            8. Dialogs & toasts    9. Responsive
+   ========================================================================= */
+
+/* ---- 1. Design tokens --------------------------------------------------- */
+:root {
+  color-scheme: dark;
+  --bg:            #0d1117;
+  --bg-elevated:   #131920;
+  --bg-panel:      #161c24;
+  --bg-code:       #0b0f15;
+  --bg-inset:      #10151c;
+  --bg-hover:      #1d2530;
+  --border:        #242c38;
+  --border-strong: #313c4b;
+  --text:          #e6edf3;
+  --text-dim:      #a9b6c6;
+  --text-muted:    #7c8b9d;
+  --accent:        #4f9cf9;
+  --accent-soft:   rgba(79, 156, 249, .14);
+  --accent-text:   #8cc0ff;
+  --ok:            #3fb950;
+  --ok-soft:       rgba(63, 185, 80, .14);
+  --warn:          #d9a021;
+  --warn-soft:     rgba(217, 160, 33, .14);
+  --danger:        #f4685f;
+  --danger-soft:   rgba(244, 104, 95, .14);
+  --violet:        #b083f0;
+  --violet-soft:   rgba(176, 131, 240, .14);
+  --cyan:          #4fd1c5;
+  --cyan-soft:     rgba(79, 209, 197, .14);
+  --focus:         #6bb0ff;
+  --shadow:        0 10px 30px rgba(0, 0, 0, .45);
+  --radius:        10px;
+  --radius-sm:     7px;
+  --mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
+  --split: 44%;
+  --header-h: 54px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg:            #f2f5f9;
+  --bg-elevated:   #ffffff;
+  --bg-panel:      #ffffff;
+  --bg-code:       #f7f9fc;
+  --bg-inset:      #eef2f7;
+  --bg-hover:      #e7edf5;
+  --border:        #d9e0e9;
+  --border-strong: #c3ccd8;
+  --text:          #16202b;
+  --text-dim:      #3d4a59;
+  --text-muted:    #5f6f80;
+  --accent:        #1361d6;
+  --accent-soft:   rgba(19, 97, 214, .10);
+  --accent-text:   #0d4ea8;
+  --ok:            #1a7f37;
+  --ok-soft:       rgba(26, 127, 55, .11);
+  --warn:          #9a6700;
+  --warn-soft:     rgba(154, 103, 0, .12);
+  --danger:        #c1392f;
+  --danger-soft:   rgba(193, 57, 47, .11);
+  --violet:        #7b3fd1;
+  --violet-soft:   rgba(123, 63, 209, .11);
+  --cyan:          #0f7c72;
+  --cyan-soft:     rgba(15, 124, 114, .11);
+  --focus:         #1361d6;
+  --shadow:        0 10px 30px rgba(23, 43, 77, .13);
+}
+
+/* ---- 2. Reset / base ---------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-y: scroll;
+}
+h1, h2, h3, h4, p, ul, ol, figure { margin: 0; }
+ul { padding: 0; list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--accent-text); }
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+::selection { background: var(--accent-soft); }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px;
+  margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+/* ---- 3. Layout shell ---------------------------------------------------- */
+.topbar {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; gap: 14px;
+  height: var(--header-h);
+  padding: 0 14px;
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 9px; flex: none; }
+.brand svg { display: block; }
+.brand-name {
+  font-size: 15px; font-weight: 650; letter-spacing: -.01em;
+  font-family: var(--mono);
+}
+.brand-name b { color: var(--accent); font-weight: 650; }
+.brand-tag {
+  font-size: 11px; color: var(--text-muted);
+  border-left: 1px solid var(--border-strong);
+  padding-left: 9px; margin-left: 2px;
+}
+.topbar-spacer { flex: 1 1 auto; }
+.topbar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+.workspace {
+  display: grid;
+  grid-template-columns: var(--split) 7px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  padding: 14px;
+  max-width: 1760px; margin: 0 auto;
+}
+.pane { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.panel.grow { flex: 1 1 auto; display: flex; flex-direction: column; }
+.panel.grow .panel-body { flex: 1 1 auto; min-height: 0; }
+.panel.grow .editor { flex: 1 1 auto; }
+.pane-left  { padding-right: 0; }
+.pane-right { padding-left: 0; }
+
+.splitter {
+  align-self: stretch;
+  width: 7px; min-height: 200px;
+  cursor: col-resize;
+  background: transparent;
+  border: 0; padding: 0;
+  position: relative;
+}
+.splitter::after {
+  content: ""; position: absolute; inset: 8px 2px;
+  border-radius: 3px; background: var(--border);
+  transition: background .15s;
+}
+.splitter:hover::after, .splitter:focus-visible::after { background: var(--accent); }
+
+.bottom { padding: 0 14px 34px; max-width: 1760px; margin: 0 auto; }
+
+/* ---- 4. Controls -------------------------------------------------------- */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 11px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  font-size: 12.5px; font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .13s, color .13s, border-color .13s;
+}
+.btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); border-color: var(--border-strong); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-primary {
+  background: var(--accent); border-color: var(--accent);
+  color: #fff; font-weight: 600;
+}
+:root[data-theme="light"] .btn-primary { color: #fff; }
+.btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, #fff); color: #fff; }
+.btn-ghost { background: transparent; border-color: transparent; }
+.btn-ghost:hover:not(:disabled) { background: var(--bg-hover); }
+.btn-xs { padding: 3px 8px; font-size: 11.5px; border-radius: 6px; }
+.btn-icon { padding: 6px; }
+.btn svg { flex: none; }
+
+.seg {
+  display: inline-flex; padding: 2px;
+  background: var(--bg-inset); border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.seg button {
+  padding: 4px 9px; font-size: 12px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--text-muted); cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--bg-panel); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field > label, .lbl {
+  font-size: 11.5px; font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.input, select.input {
+  width: 100%;
+  padding: 7px 10px;
+  background: var(--bg-code);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--mono); font-size: 12.5px;
+}
+.input:focus { border-color: var(--accent); }
+select.input {
+  font-family: var(--sans); cursor: pointer;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 28px;
+}
+.checkline { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-dim); cursor: pointer; }
+.checkline input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+
+/* ---- 5. Editors --------------------------------------------------------- */
+.editor {
+  position: relative;
+  min-height: 92px;
+  background: var(--bg-code);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  resize: vertical;
+  transition: border-color .13s;
+}
+.editor.is-focused { border-color: var(--accent); }
+.editor.is-invalid { border-color: var(--danger); }
+.editor > .hl, .editor > textarea {
+  margin: 0; border: 0;
+  padding: 11px 13px;
+  font-family: var(--mono);
+  font-size: 12.9px;
+  line-height: 1.65;
+  letter-spacing: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  tab-size: 2;
+}
+.editor > .hl {
+  position: absolute; inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--text);
+}
+.editor > textarea {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--accent);
+  resize: none;
+  overflow: auto;
+  outline: none;
+}
+.editor > textarea::selection { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+.editor > textarea::placeholder { color: var(--text-muted); }
+.editor.is-empty > textarea { color: var(--text-muted); }
+
+.ed-h { height: 190px; }
+.ed-m { height: 150px; }
+.ed-l { height: 232px; }
+
+/* token colours */
+.t-h  { color: var(--accent); }
+.t-p  { color: var(--violet); }
+.t-s  { color: var(--ok); }
+.t-dot{ color: var(--text-muted); }
+.t-bad{ color: var(--danger); background: var(--danger-soft); border-radius: 2px; }
+.j-key { color: var(--accent); }
+.j-str { color: var(--cyan); }
+.j-num { color: var(--warn); }
+.j-bool, .j-null { color: var(--violet); }
+.j-punc { color: var(--text-muted); }
+.j-err { color: var(--danger); background: var(--danger-soft); }
+
+/* ---- 6. Panels & cards -------------------------------------------------- */
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.panel-head {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+.panel-title {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--text-dim);
+}
+.panel-title .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.dot-h { background: var(--accent); }
+.dot-p { background: var(--violet); }
+.dot-s { background: var(--ok); }
+.panel-actions { display: flex; align-items: center; gap: 5px; margin-left: auto; flex-wrap: wrap; }
+.panel-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.panel-body.tight { gap: 8px; }
+
+.hint { font-size: 12px; color: var(--text-muted); }
+.hint code, code.inline {
+  font-family: var(--mono); font-size: 11.8px;
+  background: var(--bg-inset); border: 1px solid var(--border);
+  border-radius: 4px; padding: 0 4px;
+}
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.chip .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: currentColor; }
+.chip-ok      { color: var(--ok);     background: var(--ok-soft);     border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.chip-warn    { color: var(--warn);   background: var(--warn-soft);   border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.chip-danger  { color: var(--danger); background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+.chip-info    { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.chip-muted   { color: var(--text-muted); background: var(--bg-inset); border-color: var(--border); }
+.chip-violet  { color: var(--violet); background: var(--violet-soft); border-color: color-mix(in srgb, var(--violet) 35%, transparent); }
+
+.badge-offline {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  border: 1px solid color-mix(in srgb, var(--ok) 32%, transparent);
+  color: var(--ok);
+  font-size: 11.5px; font-weight: 600;
+  cursor: pointer;
+}
+.badge-offline .pulse {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--ok);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent);
+  animation: pulse 2.6s ease-out infinite;
+}
+@keyframes pulse {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); }
+  70%  { box-shadow: 0 0 0 7px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+
+.notice {
+  display: flex; gap: 9px; align-items: flex-start;
+  padding: 9px 11px; border-radius: var(--radius-sm);
+  font-size: 12.5px; line-height: 1.5;
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+  color: var(--text-dim);
+}
+.notice strong { color: var(--text); font-weight: 600; }
+.notice-danger { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
+.notice-warn   { background: var(--warn-soft);   border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+.notice-info   { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.notice-ok     { background: var(--ok-soft);     border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+.notice .ico { flex: none; margin-top: 1px; }
+
+.status-strip {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+}
+.status-strip .status-label { font-size: 13px; font-weight: 600; }
+.status-strip .status-detail { font-size: 12.3px; color: var(--text-muted); }
+.verify-box[data-state="verified"] { border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: var(--ok-soft); }
+.verify-box[data-state="invalid"]  { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: var(--danger-soft); }
+.verify-box[data-state="unsupported"], .verify-box[data-state="error"] { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warn-soft); }
+
+.key-wrap { position: relative; }
+.masked::placeholder { text-shadow: none; color: var(--text-muted); }
+.masked {
+  color: transparent !important;
+  text-shadow: 0 0 7px color-mix(in srgb, var(--text) 78%, transparent);
+  -webkit-text-security: disc;
+  caret-color: var(--accent);
+}
+textarea.keyarea {
+  width: 100%; min-height: 108px; max-height: 340px; resize: vertical;
+  padding: 10px 12px;
+  background: var(--bg-code); border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--mono); font-size: 12.2px; line-height: 1.5;
+  white-space: pre; overflow: auto;
+}
+textarea.keyarea:focus { border-color: var(--accent); outline: none; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row-tight { gap: 6px; }
+.grow { flex: 1 1 160px; min-width: 0; }
+
+/* ---- 7. Diagnostics ----------------------------------------------------- */
+.tabs {
+  display: flex; gap: 2px; overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  padding: 0 6px;
+}
+.tabs button {
+  position: relative;
+  padding: 10px 13px;
+  background: none; border: 0; cursor: pointer;
+  color: var(--text-muted); font-size: 12.5px; font-weight: 550;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.tabs button:hover { color: var(--text); }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.tabs .count {
+  display: inline-block; margin-left: 6px; padding: 0 6px;
+  border-radius: 999px; font-size: 10.5px; font-weight: 700;
+  background: var(--bg-inset); color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+.tabs .count[data-tone="danger"] { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.tabs .count[data-tone="warn"]   { background: var(--warn-soft);   color: var(--warn);   border-color: transparent; }
+.tabpanel { padding: 14px; }
+.tabpanel[hidden] { display: none; }
+
+.grid-cards {
+  display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+}
+.stat {
+  padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  min-width: 0;
+}
+.stat dt { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; }
+.stat dd {
+  margin: 0; font-family: var(--mono); font-size: 13px; color: var(--text);
+  overflow-wrap: anywhere;
+}
+.stat dd .sub { display: block; font-size: 11.4px; color: var(--text-muted); margin-top: 2px; font-family: var(--sans); }
+
+/* timeline */
+.timeline { padding: 6px 2px 2px; }
+.tl-track {
+  position: relative; height: 8px; border-radius: 999px;
+  background: var(--bg-inset); border: 1px solid var(--border);
+  margin: 86px 16px 14px;
+}
+.tl-fill { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: color-mix(in srgb, var(--ok) 45%, transparent); }
+.tl-fill.pending { background: color-mix(in srgb, var(--warn) 40%, transparent); }
+.tl-fill.expired { background: color-mix(in srgb, var(--danger) 35%, transparent); }
+.tl-mark { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.tl-mark .pin {
+  width: 11px; height: 11px; border-radius: 50%;
+  border: 2px solid var(--bg-panel);
+  background: var(--text-muted);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.tl-mark[data-k="iat"] .pin { background: var(--accent); }
+.tl-mark[data-k="nbf"] .pin { background: var(--warn); }
+.tl-mark[data-k="exp"] .pin { background: var(--danger); }
+.tl-mark[data-k="now"] .pin { background: var(--ok); width: 13px; height: 13px; }
+.tl-mark .cap {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(14px + var(--lvl, 0) * 17px);
+  white-space: nowrap;
+  font-family: var(--mono); font-size: 10.5px; color: var(--text-muted);
+  text-align: center;
+}
+.tl-mark .cap::after {
+  content: ""; position: absolute; left: 50%; bottom: -6px;
+  width: 1px; height: calc(2px + var(--lvl, 0) * 17px);
+  background: var(--border-strong);
+}
+.tl-mark .cap b { color: var(--text-dim); font-size: 10.5px; letter-spacing: .05em; margin-right: 5px; }
+.tl-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.6px; color: var(--text-muted); margin-top: 4px; }
+.tl-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.tl-legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+/* tables */
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+table.tbl { width: 100%; border-collapse: collapse; font-size: 12.6px; min-width: 560px; }
+table.tbl th, table.tbl td {
+  text-align: left; padding: 8px 11px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+table.tbl thead th {
+  position: sticky; top: 0;
+  background: var(--bg-elevated);
+  font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted);
+  font-weight: 600;
+}
+table.tbl tbody tr:last-child td { border-bottom: 0; }
+table.tbl tbody tr:hover { background: var(--bg-hover); }
+td.mono, .mono { font-family: var(--mono); }
+td.claim-name { white-space: nowrap; font-family: var(--mono); color: var(--accent-text); font-weight: 600; }
+td.claim-val { max-width: 380px; overflow-wrap: anywhere; }
+.desc { color: var(--text-muted); font-size: 12px; margin-top: 3px; }
+.section-label {
+  display: flex; align-items: center; gap: 9px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--text-muted); margin: 16px 0 8px;
+}
+.section-label:first-child { margin-top: 0; }
+.section-label::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+.warn-list { display: flex; flex-direction: column; gap: 8px; }
+.warn-item {
+  display: grid; grid-template-columns: auto 1fr; gap: 10px;
+  padding: 10px 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--bg-inset);
+}
+.warn-item .lvl {
+  font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 5px; height: fit-content; white-space: nowrap;
+}
+.warn-item[data-lvl="danger"] { border-color: color-mix(in srgb, var(--danger) 32%, transparent); background: var(--danger-soft); }
+.warn-item[data-lvl="danger"] .lvl { background: var(--danger); color: #fff; }
+.warn-item[data-lvl="warn"] { border-color: color-mix(in srgb, var(--warn) 32%, transparent); background: var(--warn-soft); }
+.warn-item[data-lvl="warn"] .lvl { background: var(--warn); color: #1a1200; }
+.warn-item[data-lvl="info"] .lvl { background: var(--accent-soft); color: var(--accent-text); }
+.warn-item[data-lvl="ok"] { border-color: color-mix(in srgb, var(--ok) 30%, transparent); background: var(--ok-soft); }
+.warn-item[data-lvl="ok"] .lvl { background: var(--ok); color: #06210b; }
+.warn-item h4 { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+.warn-item p { font-size: 12.4px; color: var(--text-dim); line-height: 1.5; }
+
+.prose { max-width: 74ch; display: flex; flex-direction: column; gap: 12px; font-size: 13.2px; line-height: 1.62; color: var(--text-dim); }
+.prose h3 { font-size: 13.5px; color: var(--text); }
+.prose ul { display: flex; flex-direction: column; gap: 7px; }
+.prose li { padding-left: 18px; position: relative; }
+.prose li::before {
+  content: ""; position: absolute; left: 4px; top: 8px;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+}
+.kbd {
+  display: inline-block; min-width: 20px; text-align: center;
+  padding: 1px 6px; border-radius: 5px;
+  background: var(--bg-inset); border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  font-family: var(--mono); font-size: 11.5px; color: var(--text-dim);
+}
+
+/* ---- 8. Dialogs & toasts ------------------------------------------------ */
+dialog.modal {
+  width: min(1080px, 94vw);
+  max-height: 88vh;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+dialog.modal::backdrop { background: rgba(5, 8, 12, .62); backdrop-filter: blur(2px); }
+.modal-head {
+  display: flex; align-items: center; gap: 12px;
+  padding: 13px 16px; border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+.modal-head h2 { font-size: 14px; font-weight: 650; }
+.modal-body { padding: 16px; overflow: auto; max-height: calc(88vh - 56px); }
+.cmp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.diff-add    { color: var(--ok); }
+.diff-remove { color: var(--danger); }
+.diff-change { color: var(--warn); }
+tr.d-add td    { background: var(--ok-soft); }
+tr.d-remove td { background: var(--danger-soft); }
+tr.d-change td { background: var(--warn-soft); }
+
+.toasts {
+  position: fixed; right: 14px; bottom: 14px; z-index: 90;
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+  pointer-events: none;
+}
+.toast {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 13px; border-radius: var(--radius-sm);
+  background: var(--bg-elevated); border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow); font-size: 12.7px;
+  animation: toast-in .16s ease-out;
+}
+.toast[data-tone="ok"]     { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.toast[data-tone="danger"] { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+footer.site {
+  padding: 20px 14px 40px; max-width: 1760px; margin: 0 auto;
+  font-size: 12px; color: var(--text-muted);
+  display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+  border-top: 1px solid var(--border);
+}
+
+/* ---- 9. Responsive ------------------------------------------------------ */
+@media (max-width: 1000px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 12px; }
+  .splitter { display: none; }
+  .brand-tag { display: none; }
+  .topbar { height: auto; padding: 9px 12px; flex-wrap: wrap; }
+  .topbar-spacer { display: none; }
+  .topbar-actions { width: 100%; justify-content: flex-start; }
+  .cmp-grid { grid-template-columns: 1fr; }
+  .bottom { padding: 0 12px 30px; }
+}
+@media (max-width: 560px) {
+  .grid-cards { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .btn { padding: 6px 9px; }
+  .tabpanel { padding: 12px 10px; }
+}
+@media print { .topbar-actions, .splitter, .toasts { display: none; } }
+</style>
+</head>
+<body>
+<a class="visually-hidden" href="#encoded-input">Skip to token input</a>
+<noscript>
+  <div class="notice notice-warn" style="margin:14px">
+    <strong>jwtforge needs JavaScript.</strong>&nbsp;All decoding, verification and signing happens in your browser,
+    so nothing can be shown without scripting enabled. No data is sent anywhere either way.
+  </div>
+</noscript>
+
+<!-- ===================== Top bar ===================== -->
+<header class="topbar">
+  <div class="brand">
+<svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="4" y="6.5" width="24" height="5" rx="2.5" fill="var(--accent)"></rect>
+      <rect x="4" y="13.5" width="24" height="5" rx="2.5" fill="var(--violet)"></rect>
+      <rect x="4" y="20.5" width="14" height="5" rx="2.5" fill="var(--ok)"></rect>
+    </svg>
+    <span class="brand-name">jwt<b>forge</b></span>
+    <span class="brand-tag">JWT workbench</span>
+  </div>
+
+  <button type="button" class="badge-offline" id="btn-privacy" aria-haspopup="dialog"
+          title="Everything runs locally in your browser. Click for details.">
+    <span class="pulse" aria-hidden="true"></span>
+    Offline · Local processing
+  </button>
+
+  <div class="topbar-spacer"></div>
+
+  <div class="topbar-actions">
+    <button type="button" class="btn" id="btn-demo" title="Load a freshly signed demonstration token (Alt+D)">Demo token</button>
+    <button type="button" class="btn" id="btn-compare" title="Compare two tokens (Alt+C)">Compare</button>
+    <button type="button" class="btn" id="btn-export" title="Download a JSON report (never includes keys or secrets)">Export report</button>
+    <button type="button" class="btn" id="btn-clear" title="Clear token, keys and editors (Alt+X)">Clear all</button>
+    <button type="button" class="btn btn-icon" id="btn-shortcuts" title="Keyboard shortcuts (Shift+?)" aria-label="Keyboard shortcuts">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <rect x="2.5" y="5.5" width="19" height="13" rx="2.5"></rect>
+        <path d="M6.5 9.5h.01M10 9.5h.01M13.5 9.5h.01M17 9.5h.01M8 14.5h8" stroke-linecap="round"></path>
+      </svg>
+    </button>
+    <div class="seg" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-set="light" aria-pressed="false" title="Light theme">Light</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false" title="Dark theme">Dark</button>
+      <button type="button" data-theme-set="system" aria-pressed="false" title="Follow system theme">System</button>
+    </div>
+  </div>
+</header>
+
+<!-- ===================== Workspace ===================== -->
+<main class="workspace" id="workspace">
+
+  <!-- ---------- Left: encoded ---------- -->
+  <section class="pane pane-left" aria-labelledby="h-encoded">
+    <div class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title" id="h-encoded">Encoded token</h2>
+        <div class="panel-actions">
+          <button type="button" class="btn btn-xs" data-copy="token">Copy JWT</button>
+          <button type="button" class="btn btn-xs" data-copy="header-seg">Header</button>
+          <button type="button" class="btn btn-xs" data-copy="payload-seg">Payload</button>
+          <button type="button" class="btn btn-xs" data-copy="signature-seg">Signature</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <label class="lbl" for="encoded-input">Paste a JWT, an <code class="inline">Authorization</code> header, or <code class="inline">Bearer &lt;token&gt;</code></label>
+        <div class="editor ed-h" data-editor="encoded">
+          <pre class="hl" aria-hidden="true"></pre>
+          <textarea id="encoded-input" spellcheck="false" autocomplete="off" autocapitalize="off"
+                    autocorrect="off" wrap="soft"
+                    placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0In0.&lt;signature&gt;"
+                    aria-describedby="parse-status"></textarea>
+        </div>
+        <p class="hint" id="input-normalised" hidden></p>
+        <div id="parse-status" class="status-strip" role="status" aria-live="polite">
+          <span class="chip chip-muted"><span class="dot"></span>Waiting for input</span>
+          <span class="status-detail">Paste a token to decode it. Decoding never proves authenticity.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title"><span class="dot dot-s"></span>Signature &amp; verification</h2>
+        <div class="panel-actions">
+          <span class="chip chip-muted" id="alg-chip" title="Algorithm declared in the token header">alg —</span>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="status-strip verify-box" id="verify-status" data-state="idle" role="status" aria-live="polite">
+          <span class="chip chip-muted" id="verify-chip"><span class="dot"></span>Not verified</span>
+          <span class="status-detail" id="verify-detail">Decoded content is untrusted until a signature check succeeds.</span>
+        </div>
+
+        <div class="row">
+          <div class="field grow">
+            <label for="alg-select">Algorithm (writes <code class="inline">alg</code> into the header)</label>
+            <select class="input" id="alg-select">
+              <optgroup label="HMAC + SHA-2 (shared secret)">
+                <option value="HS256">HS256</option>
+                <option value="HS384">HS384</option>
+                <option value="HS512">HS512</option>
+              </optgroup>
+              <optgroup label="RSASSA-PKCS1-v1_5 (RSA key pair)">
+                <option value="RS256">RS256</option>
+                <option value="RS384">RS384</option>
+                <option value="RS512">RS512</option>
+              </optgroup>
+              <optgroup label="RSASSA-PSS (RSA key pair)">
+                <option value="PS256">PS256</option>
+                <option value="PS384">PS384</option>
+                <option value="PS512">PS512</option>
+              </optgroup>
+              <optgroup label="ECDSA (EC key pair)">
+                <option value="ES256">ES256</option>
+                <option value="ES384">ES384</option>
+                <option value="ES512">ES512</option>
+              </optgroup>
+              <optgroup label="Unsecured">
+                <option value="none">none — unsecured</option>
+              </optgroup>
+            </select>
+          </div>
+          <div class="field" style="flex:0 0 auto">
+            <span class="lbl">Browser support</span>
+            <span class="chip chip-muted" id="alg-support">checking…</span>
+          </div>
+        </div>
+
+        <!-- HMAC secret -->
+        <div class="field" id="secret-field">
+          <label for="secret-input">Shared secret (HMAC)</label>
+          <div class="row row-tight">
+            <input class="input grow" type="password" id="secret-input" autocomplete="off"
+                   spellcheck="false" placeholder="your-secret-here" aria-describedby="secret-meter">
+            <button type="button" class="btn btn-xs" id="btn-secret-toggle" aria-pressed="false">Show</button>
+          </div>
+          <label class="checkline">
+            <input type="checkbox" id="secret-b64"> Secret is Base64URL-encoded (decode before use)
+          </label>
+          <p class="hint" id="secret-meter">Secrets are held in memory only — never stored, never sent.</p>
+        </div>
+
+        <!-- Asymmetric key -->
+        <div class="field" id="key-field" hidden>
+          <div class="row" style="justify-content:space-between">
+            <label class="lbl" for="key-input" id="key-label">Key material</label>
+            <div class="row row-tight">
+              <button type="button" class="btn btn-xs" id="btn-key-toggle" aria-pressed="false">Show</button>
+              <button type="button" class="btn btn-xs" id="btn-genkey" title="Generate a throw-away key pair for testing">Generate test key pair</button>
+            </div>
+          </div>
+          <div class="seg" role="group" aria-label="Key purpose" id="key-mode">
+            <button type="button" data-keymode="verify" aria-pressed="true">Public key / certificate (verify)</button>
+            <button type="button" data-keymode="sign" aria-pressed="false">Private key (sign)</button>
+          </div>
+          <textarea class="keyarea masked" id="key-input" spellcheck="false" autocomplete="off"
+                    placeholder="-----BEGIN PUBLIC KEY-----&#10;MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A...&#10;-----END PUBLIC KEY-----&#10;&#10;PKCS#1, PKCS#8, SPKI, X.509 certificate, JWK or JWKS are all accepted."></textarea>
+          <p class="hint" id="key-hint">PEM, JWK or JWKS. Keys stay in this tab's memory and are cleared on reload.</p>
+        </div>
+
+        <div class="row">
+          <button type="button" class="btn btn-primary" id="btn-verify">Verify signature</button>
+          <button type="button" class="btn" id="btn-sign" title="Re-encode the edited header/payload and sign (Alt+S)">Sign &amp; regenerate</button>
+          <label class="checkline" style="margin-left:auto">
+            <input type="checkbox" id="auto-regen"> Auto-regenerate on edit
+          </label>
+        </div>
+        <div id="sync-notice" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <button type="button" class="splitter" id="splitter" aria-label="Resize panes"
+          aria-orientation="vertical" role="separator" aria-valuemin="25" aria-valuemax="70" aria-valuenow="44"></button>
+
+  <!-- ---------- Right: decoded ---------- -->
+  <section class="pane pane-right" aria-labelledby="h-decoded">
+    <div class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title" id="h-decoded"><span class="dot dot-h"></span>Header</h2>
+        <div class="panel-actions">
+          <span class="chip chip-muted" id="header-size">—</span>
+          <button type="button" class="btn btn-xs" data-json="format" data-target="header">Format</button>
+          <button type="button" class="btn btn-xs" data-json="minify" data-target="header">Minify</button>
+          <button type="button" class="btn btn-xs" data-json="copy"   data-target="header">Copy</button>
+          <button type="button" class="btn btn-xs" data-json="reset"  data-target="header">Reset</button>
+        </div>
+      </div>
+      <div class="panel-body tight">
+        <div class="editor ed-m" data-editor="header">
+          <pre class="hl" aria-hidden="true"></pre>
+          <textarea id="header-input" spellcheck="false" autocomplete="off" aria-label="Decoded JWT header (JSON)"
+                    placeholder="{ &quot;alg&quot;: &quot;HS256&quot;, &quot;typ&quot;: &quot;JWT&quot; }"></textarea>
+        </div>
+        <p class="hint" id="header-error" hidden></p>
+      </div>
+    </div>
+
+    <div class="panel grow">
+      <div class="panel-head">
+        <h2 class="panel-title"><span class="dot dot-p"></span>Payload</h2>
+        <div class="panel-actions">
+          <span class="chip chip-muted" id="payload-size">—</span>
+          <button type="button" class="btn btn-xs" data-json="format" data-target="payload">Format</button>
+          <button type="button" class="btn btn-xs" data-json="minify" data-target="payload">Minify</button>
+          <button type="button" class="btn btn-xs" data-json="copy"   data-target="payload">Copy</button>
+          <button type="button" class="btn btn-xs" data-json="reset"  data-target="payload">Reset</button>
+        </div>
+      </div>
+      <div class="panel-body tight">
+        <div class="editor ed-l" data-editor="payload">
+          <pre class="hl" aria-hidden="true"></pre>
+          <textarea id="payload-input" spellcheck="false" autocomplete="off" aria-label="Decoded JWT payload (JSON)"
+                    placeholder="{ &quot;sub&quot;: &quot;1234567890&quot;, &quot;exp&quot;: 1735689600 }"></textarea>
+        </div>
+        <p class="hint" id="payload-error" hidden></p>
+        <div class="notice notice-info" style="margin-top:2px">
+          <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.2"></circle><path d="M12 10.6v6M12 7.6h.01" stroke-linecap="round"></path>
+          </svg>
+          <span>A JWT payload is <strong>encoded, not encrypted</strong>. Anyone holding this token can read everything above.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ===================== Diagnostics ===================== -->
+<section class="bottom" aria-label="Token analysis">
+  <div class="panel">
+    <div class="tabs" role="tablist" aria-label="Analysis views">
+      <button type="button" role="tab" id="tab-overview"    aria-controls="panel-overview"    aria-selected="true">Overview &amp; timeline</button>
+      <button type="button" role="tab" id="tab-claims"      aria-controls="panel-claims"      aria-selected="false" tabindex="-1">Claims<span class="count" id="count-claims">0</span></button>
+      <button type="button" role="tab" id="tab-diagnostics" aria-controls="panel-diagnostics" aria-selected="false" tabindex="-1">Diagnostics</button>
+      <button type="button" role="tab" id="tab-warnings"    aria-controls="panel-warnings"    aria-selected="false" tabindex="-1">Findings<span class="count" id="count-warnings">0</span></button>
+      <button type="button" role="tab" id="tab-notes"       aria-controls="panel-notes"       aria-selected="false" tabindex="-1">Security notes</button>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabindex="0">
+      <div class="grid-cards" id="overview-cards"></div>
+      <div class="section-label">Lifetime timeline</div>
+      <div class="timeline" id="timeline"></div>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="panel-claims" aria-labelledby="tab-claims" tabindex="0" hidden>
+      <div id="claims-out"></div>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="panel-diagnostics" aria-labelledby="tab-diagnostics" tabindex="0" hidden>
+      <div class="grid-cards" id="diag-cards"></div>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="panel-warnings" aria-labelledby="tab-warnings" tabindex="0" hidden>
+      <div class="warn-list" id="warn-out"></div>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" tabindex="0" hidden>
+      <div class="prose">
+        <h3>What a JWT actually guarantees</h3>
+        <ul>
+          <li><strong>JWTs are normally signed, not encrypted.</strong> The compact JWS form used here protects <em>integrity and origin</em>, not confidentiality. Encryption is a different construction (JWE) and looks different — five segments instead of three.</li>
+          <li><strong>Anyone holding a token can read its header and payload.</strong> Base64URL is an encoding, not a cipher. Never put passwords, card data, secrets or unnecessary personal data in a payload.</li>
+          <li><strong>Only signature verification establishes authenticity.</strong> Decoding proves nothing at all. jwtforge therefore keeps “decoded” and “verified” strictly separate and will never call a token verified because it parsed cleanly.</li>
+          <li><strong>Expiry checks alone prove nothing.</strong> <code class="inline">exp</code>, <code class="inline">nbf</code> and <code class="inline">iat</code> live inside the payload, so an attacker can set them to anything they like. They are only meaningful <em>after</em> the signature has been verified with a key you trust.</li>
+          <li><strong>Pin the algorithm on the server.</strong> Never let the token's own <code class="inline">alg</code> field pick the verification method: that is how <code class="inline">alg: none</code> and RSA→HMAC confusion attacks work. Decide the expected algorithm from your configuration, then verify.</li>
+          <li><strong>Handle keys carefully.</strong> Private keys and HMAC secrets belong in a secrets manager. Avoid pasting production private keys into any tool — including this one. Use throw-away test keys for debugging.</li>
+          <li><strong>Short secrets are weak secrets.</strong> An HMAC secret should be at least as long as the hash output (32 bytes for HS256) and generated from a CSPRNG, never a memorable phrase — offline brute-forcing of HS256 tokens is cheap.</li>
+          <li><strong>Validate more than the signature.</strong> Check <code class="inline">iss</code>, <code class="inline">aud</code>, expiry and, where relevant, <code class="inline">kid</code> against your own allow-lists, and reject tokens that fetch keys from attacker-controlled URLs (<code class="inline">jku</code>, <code class="inline">x5u</code>).</li>
+        </ul>
+        <h3>How this tool handles your data</h3>
+        <ul>
+          <li>Every operation — decode, verify, sign, key generation — happens in this page using the browser's built-in <code class="inline">SubtleCrypto</code> implementation.</li>
+          <li>There is no backend, no analytics, no CDN, no font fetch and no build step. The whole application is one HTML file that works from <code class="inline">file://</code> with networking disabled.</li>
+          <li>Tokens, secrets and keys are never written to <code class="inline">localStorage</code>; only UI preferences (theme, pane width, auto-regenerate, active tab) are remembered. Reloading the page discards all cryptographic material.</li>
+          <li>Exported reports deliberately omit secrets and key material.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="site">
+  <span>jwtforge — a single-file, offline JWT workbench.</span>
+  <span>No network. No storage of secrets. Built on the Web Crypto API.</span>
+  <span id="perf-note" class="mono"></span>
+</footer>
+
+<!-- ===================== Dialogs ===================== -->
+<dialog class="modal" id="dlg-compare" aria-labelledby="cmp-title">
+  <div class="modal-head">
+    <h2 id="cmp-title">Compare two tokens</h2>
+    <div class="panel-actions">
+      <button type="button" class="btn btn-xs" id="cmp-load-a">Load current into A</button>
+      <button type="button" class="btn btn-xs" id="cmp-swap">Swap</button>
+      <button type="button" class="btn btn-xs" data-close-dialog>Close</button>
+    </div>
+  </div>
+  <div class="modal-body">
+    <div class="cmp-grid">
+      <div class="field">
+        <label for="cmp-a">Token A</label>
+        <textarea class="keyarea" id="cmp-a" spellcheck="false" placeholder="Paste the first token…" style="white-space:pre-wrap"></textarea>
+      </div>
+      <div class="field">
+        <label for="cmp-b">Token B</label>
+        <textarea class="keyarea" id="cmp-b" spellcheck="false" placeholder="Paste the second token…" style="white-space:pre-wrap"></textarea>
+      </div>
+    </div>
+    <div id="cmp-out" style="margin-top:14px"></div>
+  </div>
+</dialog>
+
+<dialog class="modal" id="dlg-privacy" aria-labelledby="privacy-title" style="width:min(620px,94vw)">
+  <div class="modal-head">
+    <h2 id="privacy-title">Local processing</h2>
+    <div class="panel-actions"><button type="button" class="btn btn-xs" data-close-dialog>Close</button></div>
+  </div>
+  <div class="modal-body">
+    <div class="prose">
+      <p>jwtforge is a single HTML document. It contains no scripts, styles, fonts or images loaded from anywhere else, and it never issues a network request of its own — so your tokens, secrets and private keys cannot leave this tab.</p>
+      <ul>
+        <li>Cryptography uses the browser's native <code class="inline">crypto.subtle</code> implementation.</li>
+        <li>Secrets and keys live in JavaScript memory only and disappear on reload.</li>
+        <li><code class="inline">localStorage</code> holds UI preferences only — never tokens or key material.</li>
+        <li>Save the file and open it with networking switched off; everything still works.</li>
+      </ul>
+      <p class="mono" id="privacy-metrics" style="font-size:12.4px"></p>
+      <p class="hint">The measurement above is read from the browser's own Resource Timing API and counts sub-resources this document has fetched.</p>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="modal" id="dlg-shortcuts" aria-labelledby="sc-title" style="width:min(560px,94vw)">
+  <div class="modal-head">
+    <h2 id="sc-title">Keyboard shortcuts</h2>
+    <div class="panel-actions"><button type="button" class="btn btn-xs" data-close-dialog>Close</button></div>
+  </div>
+  <div class="modal-body">
+    <div class="tbl-wrap">
+      <table class="tbl" style="min-width:0">
+        <tbody id="sc-body"></tbody>
+      </table>
+    </div>
+  </div>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+<script>
+'use strict';
+/* =========================================================================
+   jwtforge — application script
+   §1  Binary / text codecs            §2  DER + PEM
+   §3  Algorithm registry & crypto     §4  JWT model
+   §5  JSON tokenizer & utilities      §6  Claims knowledge base
+   §7  Analysis (timeline, findings)   §8  UI: editors, panes, dialogs
+   §9  Controller & wiring
+   ========================================================================= */
+
+/* ==== CORE:START — pure logic, no DOM access ============================= */
+
+/* ------------------------------------------------------------------ §1 --
+   Binary / text codecs
+   ----------------------------------------------------------------------- */
+const Codec = (() => {
+  const te = new TextEncoder();
+  const B64U_RE = /^[A-Za-z0-9_-]*$/;
+
+  /** UTF-8 encode a string to bytes. */
+  function utf8ToBytes(str) { return te.encode(str); }
+
+  /** UTF-8 decode bytes. `strict` throws on malformed sequences. */
+  function bytesToUtf8(bytes, strict = true) {
+    return new TextDecoder('utf-8', { fatal: strict }).decode(bytes);
+  }
+
+  function bytesToBinary(bytes) {
+    let out = '';
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      out += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    return out;
+  }
+
+  function binaryToBytes(bin) {
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i) & 0xff;
+    return out;
+  }
+
+  function bytesToBase64(bytes) { return btoa(bytesToBinary(bytes)); }
+
+  function base64ToBytes(b64) {
+    const clean = b64.replace(/\s+/g, '');
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(clean)) throw new Error('Not valid Base64.');
+    return binaryToBytes(atob(clean));
+  }
+
+  function bytesToB64u(bytes) {
+    return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  /** Base64URL → bytes, with precise diagnostics for malformed input. */
+  function b64uToBytes(str) {
+    if (typeof str !== 'string') throw new Error('Expected a string.');
+    if (str.length === 0) return new Uint8Array(0);
+    if (/[=]/.test(str)) throw new Error('Base64URL segments must not contain padding ("=").');
+    if (!B64U_RE.test(str)) {
+      const bad = [...str].find((c) => !/[A-Za-z0-9_-]/.test(c));
+      const at = str.indexOf(bad);
+      throw new Error(`Illegal Base64URL character ${JSON.stringify(bad)} at position ${at}.`);
+    }
+    if (str.length % 4 === 1) throw new Error('Truncated Base64URL segment (invalid length).');
+    const pad = str.length % 4 === 0 ? '' : '='.repeat(4 - (str.length % 4));
+    const b64 = str.replace(/-/g, '+').replace(/_/g, '/') + pad;
+    try { return binaryToBytes(atob(b64)); }
+    catch { throw new Error('Segment is not decodable Base64URL data.'); }
+  }
+
+  const textToB64u = (text) => bytesToB64u(utf8ToBytes(text));
+  const b64uToText = (str, strict = true) => bytesToUtf8(b64uToBytes(str), strict);
+
+  function bytesToHex(bytes, group = 0) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i++) {
+      s += bytes[i].toString(16).padStart(2, '0');
+      if (group && (i + 1) % group === 0 && i !== bytes.length - 1) s += ' ';
+    }
+    return s;
+  }
+
+  function concatBytes(...arrays) {
+    const total = arrays.reduce((n, a) => n + a.length, 0);
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (const a of arrays) { out.set(a, off); off += a.length; }
+    return out;
+  }
+
+  const isB64u = (s) => typeof s === 'string' && B64U_RE.test(s);
+
+  return {
+    utf8ToBytes, bytesToUtf8, bytesToBase64, base64ToBytes, bytesToB64u, b64uToBytes,
+    textToB64u, b64uToText, bytesToHex, concatBytes, isB64u,
+  };
+})();
+
+/* ------------------------------------------------------------------ §2 --
+   Minimal DER reader/writer + PEM handling
+   ----------------------------------------------------------------------- */
+const Der = (() => {
+  /** Read one TLV starting at `off`. */
+  function readTLV(buf, off) {
+    if (off + 2 > buf.length) throw new Error('Truncated DER structure.');
+    const tag = buf[off];
+    let i = off + 1;
+    let len = buf[i++];
+    if (len & 0x80) {
+      const n = len & 0x7f;
+      if (n === 0 || n > 4) throw new Error('Unsupported DER length encoding.');
+      if (i + n > buf.length) throw new Error('Truncated DER length.');
+      len = 0;
+      for (let k = 0; k < n; k++) len = (len << 8) | buf[i++];
+    }
+    const vStart = i;
+    const vEnd = i + len;
+    if (vEnd > buf.length) throw new Error('DER element runs past end of data.');
+    return { tag, len, start: off, vStart, vEnd, end: vEnd };
+  }
+
+  /** All TLVs directly inside [start,end). */
+  function children(buf, start, end) {
+    const out = [];
+    let i = start;
+    while (i < end) {
+      const t = readTLV(buf, i);
+      out.push(t);
+      i = t.end;
+    }
+    return out;
+  }
+
+  /** Children of the sequence that begins the buffer. */
+  function seqChildren(buf) {
+    const top = readTLV(buf, 0);
+    if (top.tag !== 0x30) throw new Error('Expected a DER SEQUENCE.');
+    return children(buf, top.vStart, top.vEnd);
+  }
+
+  const slice = (buf, t) => buf.subarray(t.vStart, t.vEnd);
+  const raw = (buf, t) => buf.subarray(t.start, t.end);
+
+  function encodeLength(n) {
+    if (n < 0x80) return [n];
+    const bytes = [];
+    let v = n;
+    while (v > 0) { bytes.unshift(v & 0xff); v >>>= 8; }
+    return [0x80 | bytes.length, ...bytes];
+  }
+
+  function tlv(tag, value) {
+    const v = value instanceof Uint8Array ? value : new Uint8Array(value);
+    return Codec.concatBytes(new Uint8Array([tag, ...encodeLength(v.length)]), v);
+  }
+
+  const seq = (...parts) => tlv(0x30, Codec.concatBytes(...parts));
+  const int = (bytes) => tlv(0x02, bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+  const octet = (bytes) => tlv(0x04, bytes);
+  const bitString = (bytes) => tlv(0x03, Codec.concatBytes(new Uint8Array([0]), bytes));
+  const nullTag = () => new Uint8Array([0x05, 0x00]);
+  const ctx = (n, bytes) => tlv(0xa0 | n, bytes);
+
+  const OID = {
+    rsaEncryption: new Uint8Array([0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01]),
+    rsaPss:        new Uint8Array([0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0a]),
+    ecPublicKey:   new Uint8Array([0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01]),
+    p256:          new Uint8Array([0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07]),
+    p384:          new Uint8Array([0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x22]),
+    p521:          new Uint8Array([0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x23]),
+  };
+
+  const CURVE_BY_OID = [
+    [OID.p256, 'P-256'], [OID.p384, 'P-384'], [OID.p521, 'P-521'],
+  ];
+
+  const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+  function oidName(bytes) {
+    if (sameBytes(bytes, OID.rsaEncryption)) return 'rsaEncryption';
+    if (sameBytes(bytes, OID.rsaPss)) return 'RSASSA-PSS';
+    if (sameBytes(bytes, OID.ecPublicKey)) return 'id-ecPublicKey';
+    for (const [oid, name] of CURVE_BY_OID) if (sameBytes(bytes, oid)) return name;
+    return null;
+  }
+
+  const curveOid = (name) => ({ 'P-256': OID.p256, 'P-384': OID.p384, 'P-521': OID.p521 }[name]);
+
+  /* --- structural conversions ---------------------------------------- */
+
+  /** PKCS#1 RSAPublicKey → SubjectPublicKeyInfo. */
+  function pkcs1PublicToSpki(der) {
+    return seq(seq(OID.rsaEncryption, nullTag()), bitString(der));
+  }
+
+  /** PKCS#1 RSAPrivateKey → PKCS#8 PrivateKeyInfo. */
+  function pkcs1PrivateToPkcs8(der) {
+    return seq(int([0]), seq(OID.rsaEncryption, nullTag()), octet(der));
+  }
+
+  /** SEC1 ECPrivateKey → PKCS#8 PrivateKeyInfo (curve moved to the header). */
+  function sec1ToPkcs8(der) {
+    const kids = seqChildren(der);
+    let curve = null;
+    const keep = [];
+    for (const t of kids) {
+      if (t.tag === 0xa0) {                       // [0] namedCurve
+        const inner = readTLV(der, t.vStart);
+        curve = oidName(raw(der, inner));
+        if (!curve) throw new Error('Unsupported EC curve in SEC1 key.');
+      } else {
+        keep.push(raw(der, t));
+      }
+    }
+    if (!curve) throw new Error('SEC1 EC private key does not name a curve.');
+    return { pkcs8: seq(int([0]), seq(OID.ecPublicKey, curveOid(curve)), octet(seq(...keep))), curve };
+  }
+
+  /** X.509 certificate → SubjectPublicKeyInfo bytes. */
+  function certToSpki(der) {
+    const tbs = seqChildren(der)[0];
+    if (!tbs || tbs.tag !== 0x30) throw new Error('Certificate has no TBSCertificate.');
+    const fields = children(der, tbs.vStart, tbs.vEnd);
+    let idx = 0;
+    if (fields[0] && fields[0].tag === 0xa0) idx = 1;   // explicit version
+    const spki = fields[idx + 5];                        // serial, sigAlg, issuer, validity, subject, SPKI
+    if (!spki || spki.tag !== 0x30) throw new Error('Could not locate the public key inside the certificate.');
+    return raw(der, spki).slice();
+  }
+
+  /** Describe an SPKI or PKCS#8 blob: { type, curve?, bits? }. */
+  function describe(der) {
+    const kids = seqChildren(der);
+    let algIdx = 0;
+    let isPrivate = false;
+    if (kids[0] && kids[0].tag === 0x02) { algIdx = 1; isPrivate = true; }   // PKCS#8 version
+    const alg = kids[algIdx];
+    if (!alg || alg.tag !== 0x30) throw new Error('Missing AlgorithmIdentifier.');
+    const algParts = children(der, alg.vStart, alg.vEnd);
+    const name = oidName(raw(der, algParts[0]));
+    if (name === 'id-ecPublicKey') {
+      const curve = algParts[1] ? oidName(raw(der, algParts[1])) : null;
+      return { type: 'EC', curve, isPrivate };
+    }
+    if (name === 'rsaEncryption' || name === 'RSASSA-PSS') {
+      let bits = null;
+      try {
+        if (isPrivate) {
+          const inner = readTLV(der, kids[2].vStart);
+          const parts = children(der, inner.vStart, inner.vEnd);
+          bits = modulusBits(slice(der, parts[1]));
+        } else {
+          const bs = kids[algIdx + 1];
+          const inner = readTLV(der, bs.vStart + 1);      // skip unused-bits byte
+          const parts = children(der, inner.vStart, inner.vEnd);
+          bits = modulusBits(slice(der, parts[0]));
+        }
+      } catch { /* size is informational only */ }
+      return { type: 'RSA', bits, isPrivate, pss: name === 'RSASSA-PSS' };
+    }
+    return { type: 'unknown', isPrivate };
+  }
+
+  function modulusBits(intBytes) {
+    let i = 0;
+    while (i < intBytes.length && intBytes[i] === 0) i++;
+    if (i >= intBytes.length) return 0;
+    return (intBytes.length - i) * 8 - (7 - Math.floor(Math.log2(intBytes[i])));
+  }
+
+  /* --- PEM ------------------------------------------------------------ */
+  const PEM_RE = /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/g;
+
+  function parsePem(text) {
+    const blocks = [];
+    PEM_RE.lastIndex = 0;
+    let m;
+    while ((m = PEM_RE.exec(text)) !== null) {
+      blocks.push({ label: m[1].trim(), bytes: Codec.base64ToBytes(m[2]) });
+    }
+    return blocks;
+  }
+
+  function toPem(label, bytes) {
+    const b64 = Codec.bytesToBase64(bytes);
+    const lines = b64.match(/.{1,64}/g) || [''];
+    return `-----BEGIN ${label}-----\n${lines.join('\n')}\n-----END ${label}-----`;
+  }
+
+  /* --- ECDSA signature shapes ----------------------------------------- */
+
+  /** ASN.1 DER (r,s) → IEEE P1363 fixed-width r||s as used by JWS. */
+  function ecdsaDerToRaw(sig, size) {
+    const parts = seqChildren(sig);
+    if (parts.length !== 2) throw new Error('Malformed DER ECDSA signature.');
+    const out = new Uint8Array(size * 2);
+    parts.forEach((p, i) => {
+      let v = sig.subarray(p.vStart, p.vEnd);
+      while (v.length > 1 && v[0] === 0) v = v.subarray(1);
+      if (v.length > size) throw new Error('ECDSA signature component too large for the curve.');
+      out.set(v, size * (i + 1) - v.length);
+    });
+    return out;
+  }
+
+  /** IEEE P1363 r||s → ASN.1 DER. */
+  function ecdsaRawToDer(raw) {
+    const size = raw.length / 2;
+    const enc = (v) => {
+      let i = 0;
+      while (i < v.length - 1 && v[i] === 0) i++;
+      let b = v.subarray(i);
+      if (b[0] & 0x80) b = Codec.concatBytes(new Uint8Array([0]), b);
+      return int(b);
+    };
+    return seq(enc(raw.subarray(0, size)), enc(raw.subarray(size)));
+  }
+
+  return {
+    readTLV, children, seqChildren, slice, raw, tlv, seq, int, octet, bitString, nullTag, ctx,
+    OID, oidName, curveOid, pkcs1PublicToSpki, pkcs1PrivateToPkcs8, sec1ToPkcs8, certToSpki,
+    describe, parsePem, toPem, ecdsaDerToRaw, ecdsaRawToDer,
+  };
+})();
+
+/* ------------------------------------------------------------------ §3 --
+   Algorithm registry and Web Crypto operations
+   ----------------------------------------------------------------------- */
+const Algs = (() => {
+  const table = {
+    HS256: { family: 'HMAC', hash: 'SHA-256', kind: 'secret', label: 'HMAC with SHA-256', hashBytes: 32 },
+    HS384: { family: 'HMAC', hash: 'SHA-384', kind: 'secret', label: 'HMAC with SHA-384', hashBytes: 48 },
+    HS512: { family: 'HMAC', hash: 'SHA-512', kind: 'secret', label: 'HMAC with SHA-512', hashBytes: 64 },
+    RS256: { family: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256', kind: 'asymmetric', keyType: 'RSA', label: 'RSASSA-PKCS1-v1_5 with SHA-256' },
+    RS384: { family: 'RSASSA-PKCS1-v1_5', hash: 'SHA-384', kind: 'asymmetric', keyType: 'RSA', label: 'RSASSA-PKCS1-v1_5 with SHA-384' },
+    RS512: { family: 'RSASSA-PKCS1-v1_5', hash: 'SHA-512', kind: 'asymmetric', keyType: 'RSA', label: 'RSASSA-PKCS1-v1_5 with SHA-512' },
+    PS256: { family: 'RSA-PSS', hash: 'SHA-256', saltLength: 32, kind: 'asymmetric', keyType: 'RSA', label: 'RSASSA-PSS with SHA-256' },
+    PS384: { family: 'RSA-PSS', hash: 'SHA-384', saltLength: 48, kind: 'asymmetric', keyType: 'RSA', label: 'RSASSA-PSS with SHA-384' },
+    PS512: { family: 'RSA-PSS', hash: 'SHA-512', saltLength: 64, kind: 'asymmetric', keyType: 'RSA', label: 'RSASSA-PSS with SHA-512' },
+    ES256: { family: 'ECDSA', hash: 'SHA-256', curve: 'P-256', sigSize: 32, kind: 'asymmetric', keyType: 'EC', label: 'ECDSA using P-256 and SHA-256' },
+    ES384: { family: 'ECDSA', hash: 'SHA-384', curve: 'P-384', sigSize: 48, kind: 'asymmetric', keyType: 'EC', label: 'ECDSA using P-384 and SHA-384' },
+    ES512: { family: 'ECDSA', hash: 'SHA-512', curve: 'P-521', sigSize: 66, kind: 'asymmetric', keyType: 'EC', label: 'ECDSA using P-521 and SHA-512' },
+    none:  { family: 'none', kind: 'none', label: 'Unsecured — no signature' },
+  };
+
+  /** Algorithm names that exist in the JOSE registry but are out of scope here. */
+  const KNOWN_UNSUPPORTED = {
+    EdDSA: 'EdDSA (Ed25519/Ed448) is not exposed by the Web Crypto API in every browser.',
+    Ed25519: 'Ed25519 signatures are not universally available through Web Crypto.',
+    RSA1_5: 'This is a JWE key-management algorithm, not a JWS signature algorithm.',
+    'A128KW': 'This is a JWE key-management algorithm, not a JWS signature algorithm.',
+    dir: 'This is a JWE key-management algorithm, not a JWS signature algorithm.',
+    HS1: 'SHA-1 based JWS algorithms are obsolete and unsafe.',
+  };
+
+  const get = (alg) => (typeof alg === 'string' ? table[alg] || null : null);
+  const names = Object.keys(table).filter((n) => n !== 'none');
+
+  function importParams(alg) {
+    const a = table[alg];
+    switch (a.family) {
+      case 'HMAC': return { name: 'HMAC', hash: { name: a.hash } };
+      case 'RSASSA-PKCS1-v1_5': return { name: 'RSASSA-PKCS1-v1_5', hash: { name: a.hash } };
+      case 'RSA-PSS': return { name: 'RSA-PSS', hash: { name: a.hash } };
+      case 'ECDSA': return { name: 'ECDSA', namedCurve: a.curve };
+      default: throw new Error(`No import parameters for ${alg}.`);
+    }
+  }
+
+  function opParams(alg) {
+    const a = table[alg];
+    switch (a.family) {
+      case 'HMAC': return { name: 'HMAC' };
+      case 'RSASSA-PKCS1-v1_5': return { name: 'RSASSA-PKCS1-v1_5' };
+      case 'RSA-PSS': return { name: 'RSA-PSS', saltLength: a.saltLength };
+      case 'ECDSA': return { name: 'ECDSA', hash: { name: a.hash } };
+      default: throw new Error(`No operation parameters for ${alg}.`);
+    }
+  }
+
+  /* Throw-away *public* values used only to ask the browser whether an
+     algorithm is implemented. The matching private keys were discarded. */
+  const PROBE_JWK = {
+    RSA: { kty: 'RSA', e: 'AQAB', n: 'vmqtHDN0s9Il2P70UYHOSPxryWgYK8aQ9z16GwTP2ZSU514eazHao798DmItSR2YnLMvfv2keJgMbDNzJs4QO2bMMhjC-Fe5s4YnvSkt7w1bYwXjtfVkYZiFckUciBpBDAcKRKUNIXyopyhpieDygtJhrufjnXtZcGpftlDgIqZOBHtnQ5X2cp1Px_poJMY4FH8pBVzjS1tVxM3QznqPLMQDr_5KNv2P4OD4JJjCo8WyO1bD53f7u-ru5tnhacL0w8lRe7Tg3hP6k2q2-Fg_4ThplR5-ac9woH-3A1bv_Ke5TKts3Hhj9Is26MFlgeK530z8AVELH7dsm69YJbj_ZQ' },
+    'P-256': { kty: 'EC', crv: 'P-256', x: 'KF0MhZJfiOsSqiSH_3tsFt9PqWcmqT8Wt3MWSgFlRjE', y: 'BxBibbK8yI1eArvFpjJHsYwHY8Zp2ozo6o5dbVMLB-c' },
+    'P-384': { kty: 'EC', crv: 'P-384', x: 'v8JIkYunzRpKSkBho1zKelwIVUBsUooAztjsjUJtWNsKYbYFIkzmLPdAI4yP_Jmh', y: 'CQJs77hTyRFxxeWsPzx5wXLe5HNtKnAGEPvC5oFFFfpU3EUretIxiZGR2CWpHZ2v' },
+    'P-521': { kty: 'EC', crv: 'P-521', x: 'ACyMWpQdfHnZwLmIG3vc1ClTRglVjqFj2l58HthHdMbygSSm-3GUQpcaptDh8d7kFU5CrLd01V0Fz3hroi5AEMq0', y: 'AXFW9n9bAst73opiBIHKlq0T3ew8ZchadDLB71ZxZnCIA9Kkf9OU9WcML4fbW9ms-qlFF0BRkV6cM6glU43_dVTv' },
+  };
+
+  const supportCache = new Map();
+
+  /** Ask the browser whether it can import a key for `alg`. Cached. */
+  async function isSupported(alg) {
+    const a = table[alg];
+    if (!a || a.family === 'none') return false;
+    if (supportCache.has(alg)) return supportCache.get(alg);
+    const promise = (async () => {
+      try {
+        if (a.family === 'HMAC') {
+          await crypto.subtle.importKey('raw', new Uint8Array(32), importParams(alg), false, ['verify']);
+          return true;
+        }
+        const jwk = a.keyType === 'RSA' ? PROBE_JWK.RSA : PROBE_JWK[a.curve];
+        await crypto.subtle.importKey('jwk', { ...jwk, ext: true, key_ops: ['verify'] }, importParams(alg), false, ['verify']);
+        return true;
+      } catch { return false; }
+    })();
+    supportCache.set(alg, promise);
+    const result = await promise;
+    supportCache.set(alg, result);
+    return result;
+  }
+
+  return { table, get, names, importParams, opParams, isSupported, KNOWN_UNSUPPORTED };
+})();
+
+/** Error carrying a machine-readable verification/signing state. */
+class KeyError extends Error {
+  constructor(code, message, hint) {
+    super(message);
+    this.name = 'KeyError';
+    this.code = code;       // missing-key | confusion | unsupported | bad-key
+    this.hint = hint || '';
+  }
+}
+
+const CryptoOps = (() => {
+  const hasSubtle = typeof crypto !== 'undefined' && crypto && crypto.subtle;
+
+  const PEM_HINT = /-----BEGIN [A-Z0-9 ]+-----/;
+  const looksAsymmetric = (text) => PEM_HINT.test(text) || /^\s*\{[\s\S]*"kty"\s*:\s*"(RSA|EC|OKP)"/.test(text);
+
+  /* --- key material ---------------------------------------------------- */
+
+  /**
+   * Turn user-supplied material into a CryptoKey for the requested usage.
+   * @param {string} alg      Algorithm name taken from the JWS header.
+   * @param {object} material { mode, secret, secretIsB64, keyText, kid }
+   * @param {'sign'|'verify'} usage
+   */
+  async function resolveKey(alg, material, usage) {
+    if (!hasSubtle) throw new KeyError('unsupported', 'This browser does not expose the Web Crypto API (crypto.subtle).');
+    const spec = Algs.get(alg);
+    if (!spec || spec.family === 'none') throw new KeyError('unsupported', `Algorithm "${alg}" cannot be used for ${usage}.`);
+    if (!(await Algs.isSupported(alg))) {
+      throw new KeyError('unsupported', `${alg} is not implemented by this browser's Web Crypto engine.`,
+        'Try a current version of Chrome, Edge, Firefox or Safari, or pick a different algorithm.');
+    }
+
+    if (spec.kind === 'secret') return resolveSecret(alg, spec, material, usage);
+    return resolveAsymmetric(alg, spec, material, usage);
+  }
+
+  async function resolveSecret(alg, spec, material, usage) {
+    const raw = (material.secret || '');
+    if (!raw) throw new KeyError('missing-key', `${alg} needs the shared secret that was used to sign the token.`);
+    if (looksAsymmetric(raw)) {
+      throw new KeyError('confusion',
+        'That looks like a PEM/JWK key, but the token declares an HMAC algorithm.',
+        'Using a public key as an HMAC secret is the classic RSA→HMAC confusion attack. jwtforge refuses it: switch the header to RS*/ES*/PS*, or supply the real shared secret.');
+    }
+    let bytes;
+    if (material.secretIsB64) {
+      try { bytes = Codec.b64uToBytes(raw.replace(/=+$/, '')); }
+      catch (e) { throw new KeyError('bad-key', `The secret is not valid Base64URL: ${e.message}`); }
+    } else {
+      bytes = Codec.utf8ToBytes(raw);
+    }
+    if (bytes.length === 0) throw new KeyError('missing-key', 'The shared secret is empty.');
+    const key = await crypto.subtle.importKey('raw', bytes, Algs.importParams(alg), false, [usage]);
+    return { key, info: { source: 'secret', type: 'oct', bytes: bytes.length } };
+  }
+
+  async function resolveAsymmetric(alg, spec, material, usage) {
+    const text = (material.keyText || '').trim();
+    if (!text) {
+      throw new KeyError('missing-key', usage === 'verify'
+        ? `${alg} needs the public key (PEM, certificate or JWK) that matches the signing key.`
+        : `${alg} needs a private key (PKCS#8, PKCS#1, SEC1 or JWK) to sign with.`);
+    }
+    if (text.startsWith('{')) return resolveJwk(alg, spec, text, material.kid, usage);
+
+    const blocks = Der.parsePem(text);
+    if (!blocks.length) {
+      throw new KeyError('bad-key', 'No PEM block or JWK object found in the key field.',
+        'Expected -----BEGIN PUBLIC KEY-----, a certificate, or a JSON Web Key.');
+    }
+    const block = blocks[0];
+    let der, format, isPrivate;
+    switch (block.label) {
+      case 'PUBLIC KEY':          der = block.bytes; format = 'spki';  isPrivate = false; break;
+      case 'RSA PUBLIC KEY':      der = Der.pkcs1PublicToSpki(block.bytes); format = 'spki'; isPrivate = false; break;
+      case 'CERTIFICATE':         der = Der.certToSpki(block.bytes); format = 'spki'; isPrivate = false; break;
+      case 'PRIVATE KEY':         der = block.bytes; format = 'pkcs8'; isPrivate = true; break;
+      case 'RSA PRIVATE KEY':     der = Der.pkcs1PrivateToPkcs8(block.bytes); format = 'pkcs8'; isPrivate = true; break;
+      case 'EC PRIVATE KEY':      der = Der.sec1ToPkcs8(block.bytes).pkcs8; format = 'pkcs8'; isPrivate = true; break;
+      case 'ENCRYPTED PRIVATE KEY':
+        throw new KeyError('bad-key', 'Encrypted PKCS#8 keys are not supported.',
+          'Decrypt it first, e.g. openssl pkcs8 -topk8 -nocrypt -in enc.pem -out plain.pem');
+      default:
+        throw new KeyError('bad-key', `Unsupported PEM block: "${block.label}".`);
+    }
+
+    let described = { type: 'unknown' };
+    try { described = Der.describe(der); } catch { /* fall through to import errors */ }
+
+    if (described.type !== 'unknown' && described.type !== spec.keyType) {
+      throw new KeyError('confusion',
+        `The token declares ${alg} (${spec.keyType}), but the supplied key is ${described.type}.`,
+        'jwtforge never re-interprets key material to match a header — that would be an algorithm-confusion bug.');
+    }
+    if (spec.keyType === 'EC' && described.curve && described.curve !== spec.curve) {
+      throw new KeyError('confusion', `${alg} requires curve ${spec.curve}, but this key uses ${described.curve}.`);
+    }
+    if (usage === 'sign' && !isPrivate) {
+      throw new KeyError('bad-key', 'Signing needs a private key — the supplied PEM contains a public key.');
+    }
+
+    const params = Algs.importParams(alg);
+    const info = {
+      source: 'PEM', label: block.label, type: described.type,
+      curve: described.curve || spec.curve || null, bits: described.bits || null, isPrivate,
+    };
+
+    if (usage === 'verify' && isPrivate) {
+      // Verifying with a private key: derive its public half through JWK.
+      const priv = await importOrFail(format, der, params, true, ['sign']);
+      const jwk = await crypto.subtle.exportKey('jwk', priv);
+      const pub = publicPartOfJwk(jwk);
+      const key = await crypto.subtle.importKey('jwk', pub, params, false, ['verify']);
+      info.derivedPublic = true;
+      return { key, info };
+    }
+    const key = await importOrFail(format, der, params, false, [usage]);
+    return { key, info };
+  }
+
+  async function importOrFail(format, der, params, extractable, usages) {
+    try {
+      return await crypto.subtle.importKey(format, der, params, extractable, usages);
+    } catch (e) {
+      throw new KeyError('bad-key', `The browser rejected this key: ${e && e.message ? e.message : e}`,
+        'Check that the PEM matches the algorithm and is not truncated.');
+    }
+  }
+
+  function publicPartOfJwk(jwk) {
+    const out = { kty: jwk.kty };
+    for (const f of ['n', 'e', 'crv', 'x', 'y']) if (jwk[f] !== undefined) out[f] = jwk[f];
+    out.ext = true;
+    out.key_ops = ['verify'];
+    return out;
+  }
+
+  async function resolveJwk(alg, spec, text, kid, usage) {
+    let parsed;
+    try { parsed = JSON.parse(text); }
+    catch (e) { throw new KeyError('bad-key', `Key field is not valid JSON: ${e.message}`); }
+
+    let jwk = parsed;
+    if (Array.isArray(parsed.keys)) {
+      const set = parsed.keys;
+      jwk = (kid && set.find((k) => k.kid === kid))
+        || set.find((k) => k.alg === alg)
+        || set.find((k) => (k.kty === 'RSA') === (spec.keyType === 'RSA'))
+        || set[0];
+      if (!jwk) throw new KeyError('bad-key', 'The JWK Set contains no usable key.');
+      if (kid && jwk.kid !== kid) {
+        // keep going, but make the mismatch visible downstream
+        jwk = { ...jwk, _kidMismatch: true };
+      }
+    }
+    const expectedKty = spec.kind === 'secret' ? 'oct' : spec.keyType;
+    if (jwk.kty !== expectedKty) {
+      throw new KeyError('confusion', `${alg} expects a "${expectedKty}" JWK but this key has kty "${jwk.kty}".`);
+    }
+    if (jwk.alg && jwk.alg !== alg) {
+      throw new KeyError('confusion', `The JWK declares alg "${jwk.alg}" but the token declares "${alg}".`,
+        'Refusing to use a key for an algorithm it was not issued for.');
+    }
+    const isPrivate = jwk.d !== undefined;
+    if (usage === 'sign' && !isPrivate) throw new KeyError('bad-key', 'Signing needs a private JWK (a "d" parameter).');
+    const material = usage === 'verify' && isPrivate ? publicPartOfJwk(jwk) : { ...jwk };
+    delete material._kidMismatch;
+    if (usage === 'sign') { material.key_ops = ['sign']; material.ext = true; }
+    let key;
+    try {
+      key = await crypto.subtle.importKey('jwk', material, Algs.importParams(alg), false, [usage]);
+    } catch (e) {
+      throw new KeyError('bad-key', `The browser rejected this JWK: ${e && e.message ? e.message : e}`);
+    }
+    return {
+      key,
+      info: {
+        source: 'JWK', type: jwk.kty, curve: jwk.crv || null, kid: jwk.kid || null,
+        isPrivate, derivedPublic: usage === 'verify' && isPrivate, kidMismatch: !!jwk._kidMismatch,
+      },
+    };
+  }
+
+  /* --- sign / verify ---------------------------------------------------- */
+
+  async function sign(alg, key, signingInput) {
+    const sig = await crypto.subtle.sign(Algs.opParams(alg), key, Codec.utf8ToBytes(signingInput));
+    return new Uint8Array(sig);
+  }
+
+  /**
+   * Verify a JWS signature. Returns { valid, note }.
+   * ECDSA signatures must be raw r||s per RFC 7515; DER-wrapped ones are
+   * recognised, converted and flagged rather than silently accepted.
+   */
+  async function verify(alg, key, signingInput, signature) {
+    const spec = Algs.get(alg);
+    let sig = signature;
+    let note = '';
+    if (spec.family === 'ECDSA') {
+      const expected = spec.sigSize * 2;
+      if (sig.length !== expected) {
+        if (sig.length > 8 && sig[0] === 0x30) {
+          try {
+            sig = Der.ecdsaDerToRaw(sig, spec.sigSize);
+            note = `The signature is ASN.1 DER encoded. RFC 7515 requires raw r‖s (${expected} bytes) for ${alg}; jwtforge converted it to check the maths, but strict libraries will reject this token.`;
+          } catch {
+            return { valid: false, note: `Signature is ${sig.length} bytes; ${alg} requires ${expected}.` };
+          }
+        } else {
+          return { valid: false, note: `Signature is ${sig.length} bytes; ${alg} requires exactly ${expected} (raw r‖s).` };
+        }
+      }
+    }
+    const valid = await crypto.subtle.verify(Algs.opParams(alg), key, sig, Codec.utf8ToBytes(signingInput));
+    return { valid, note };
+  }
+
+  /* --- test key generation --------------------------------------------- */
+
+  async function generateKeyPair(alg) {
+    const spec = Algs.get(alg);
+    if (!spec || spec.kind !== 'asymmetric') throw new Error('Key pairs apply to RS*, PS* and ES* only.');
+    const params = spec.keyType === 'RSA'
+      ? { name: spec.family, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: { name: spec.hash } }
+      : { name: 'ECDSA', namedCurve: spec.curve };
+    const pair = await crypto.subtle.generateKey(params, true, ['sign', 'verify']);
+    const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+    const spki = new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey));
+    return {
+      privatePem: Der.toPem('PRIVATE KEY', pkcs8),
+      publicPem: Der.toPem('PUBLIC KEY', spki),
+    };
+  }
+
+  const randomSecret = (bytes = 32) => Codec.bytesToB64u(crypto.getRandomValues(new Uint8Array(bytes)));
+
+  return { resolveKey, sign, verify, generateKeyPair, randomSecret, looksAsymmetric, hasSubtle };
+})();
+
+/* ------------------------------------------------------------------ §4 --
+   JWT model: input normalisation, parsing, assembly
+   ----------------------------------------------------------------------- */
+const Jwt = (() => {
+  /**
+   * Accept a raw JWT, `Bearer <token>`, a full `Authorization:` header line,
+   * a quoted string, or a token that got wrapped across lines.
+   */
+  function normalizeInput(input) {
+    const notes = [];
+    let t = String(input == null ? '' : input).trim();
+    if (!t) return { token: '', notes };
+
+    const quoted = /^(["'`])([\s\S]*)\1$/.exec(t);
+    if (quoted) { t = quoted[2].trim(); notes.push('Removed surrounding quotes.'); }
+
+    const headerLine = /^authorization\s*[:=]\s*/i;
+    if (headerLine.test(t)) { t = t.replace(headerLine, '').trim(); notes.push('Removed the “Authorization:” header name.'); }
+
+    const scheme = /^(bearer|jwt|token)\s+/i;
+    const m = scheme.exec(t);
+    if (m) { t = t.slice(m[0].length).trim(); notes.push(`Removed the “${m[1]}” scheme prefix.`); }
+
+    if (/[\s\u200B-\u200D\u2060\uFEFF]/.test(t)) {
+      t = t.replace(/[\s\u200B-\u200D\u2060\uFEFF]+/g, '');
+      notes.push('Removed whitespace and invisible characters from the token.');
+    }
+    if (/[;,]+$/.test(t)) { t = t.replace(/[;,]+$/, ''); notes.push('Removed trailing punctuation.'); }
+
+    return { token: t, notes };
+  }
+
+  function decodeSegment(raw, name) {
+    const seg = { name, raw, bytes: null, text: '', json: undefined, jsonError: null, decodeError: null, lossy: false };
+    if (raw === '') { seg.decodeError = `The ${name} segment is empty.`; return seg; }
+    try {
+      seg.bytes = Codec.b64uToBytes(raw);
+    } catch (e) {
+      seg.decodeError = e.message;
+      return seg;
+    }
+    try {
+      seg.text = Codec.bytesToUtf8(seg.bytes, true);
+    } catch {
+      seg.text = Codec.bytesToUtf8(seg.bytes, false);
+      seg.lossy = true;
+    }
+    try {
+      seg.json = JSON.parse(seg.text);
+    } catch (e) {
+      seg.jsonError = e.message;
+    }
+    return seg;
+  }
+
+  /** Parse a compact-serialisation JWS. Never throws. */
+  function parse(token) {
+    const out = {
+      token, parts: [], ok: false, structuralError: null,
+      header: null, payload: null,
+      signature: { raw: '', bytes: null, error: null },
+      signingInput: '',
+    };
+    if (!token) { out.structuralError = 'empty'; return out; }
+
+    const parts = token.split('.');
+    out.parts = parts;
+
+    if (parts.length === 5) {
+      out.structuralError = 'This token has five segments, which is the JWE (encrypted) serialisation. jwtforge works with signed JWS tokens; the content of a JWE cannot be read without the decryption key.';
+      return out;
+    }
+    if (parts.length !== 3) {
+      out.structuralError = `A compact JWS has exactly three dot-separated segments; this input has ${parts.length}.`;
+      if (parts.length === 2) out.structuralError += ' A trailing dot is required even when the signature is empty (alg "none").';
+      return out;
+    }
+
+    out.header = decodeSegment(parts[0], 'header');
+    out.payload = decodeSegment(parts[1], 'payload');
+    out.signingInput = `${parts[0]}.${parts[1]}`;
+    out.signature.raw = parts[2];
+    if (parts[2] !== '') {
+      try { out.signature.bytes = Codec.b64uToBytes(parts[2]); }
+      catch (e) { out.signature.error = e.message; }
+    } else {
+      out.signature.bytes = new Uint8Array(0);
+    }
+    out.ok = !out.header.decodeError && !out.payload.decodeError && !out.signature.error;
+    return out;
+  }
+
+  const encodeJsonSegment = (value) => Codec.textToB64u(JSON.stringify(value));
+
+  /** Build the signing input from two JSON *values* (minified, as libraries do). */
+  function signingInputFrom(headerValue, payloadValue) {
+    return `${encodeJsonSegment(headerValue)}.${encodeJsonSegment(payloadValue)}`;
+  }
+
+  const algOf = (parsed) => {
+    const h = parsed && parsed.header && parsed.header.json;
+    return h && typeof h === 'object' && !Array.isArray(h) && typeof h.alg === 'string' ? h.alg : null;
+  };
+
+  return { normalizeInput, parse, decodeSegment, encodeJsonSegment, signingInputFrom, algOf };
+})();
+
+/* ------------------------------------------------------------------ §5 --
+   JSON tokenizer (used for highlighting and duplicate-key detection)
+   ----------------------------------------------------------------------- */
+const Json5 = (() => {
+  const WS = /\s/;
+
+  /** Split JSON-ish text into typed tokens. Tolerates malformed input. */
+  function tokenize(src) {
+    const out = [];
+    const n = src.length;
+    let i = 0;
+    while (i < n) {
+      const c = src[i];
+      if (c === '"') {
+        let j = i + 1, esc = false, closed = false;
+        while (j < n) {
+          const d = src[j];
+          if (esc) esc = false;
+          else if (d === '\\') esc = true;
+          else if (d === '"') { j++; closed = true; break; }
+          j++;
+        }
+        let k = j;
+        while (k < n && WS.test(src[k])) k++;
+        out.push({ t: closed ? (src[k] === ':' ? 'key' : 'str') : 'err', s: i, e: j, v: src.slice(i, j) });
+        i = j; continue;
+      }
+      if (c === '-' || (c >= '0' && c <= '9')) {
+        let j = i + 1;
+        while (j < n && /[0-9eE+\-.]/.test(src[j])) j++;
+        out.push({ t: 'num', s: i, e: j, v: src.slice(i, j) });
+        i = j; continue;
+      }
+      if (/[A-Za-z_]/.test(c)) {
+        let j = i;
+        while (j < n && /[A-Za-z_0-9]/.test(src[j])) j++;
+        const w = src.slice(i, j);
+        const t = (w === 'true' || w === 'false') ? 'bool' : (w === 'null' ? 'null' : 'err');
+        out.push({ t, s: i, e: j, v: w });
+        i = j; continue;
+      }
+      if ('{}[],:'.includes(c)) { out.push({ t: 'punc', s: i, e: i + 1, v: c }); i++; continue; }
+      if (WS.test(c)) {
+        let j = i;
+        while (j < n && WS.test(src[j])) j++;
+        out.push({ t: 'ws', s: i, e: j, v: src.slice(i, j) });
+        i = j; continue;
+      }
+      out.push({ t: 'err', s: i, e: i + 1, v: c });
+      i++;
+    }
+    return out;
+  }
+
+  /**
+   * JSON.parse silently keeps the last of any duplicated key, so scan the
+   * token stream instead and report every repeat with its object path.
+   */
+  function duplicateKeys(src) {
+    const tokens = tokenize(src);
+    const stack = [];
+    const dups = [];
+    let pendingKey = null;
+    for (const tk of tokens) {
+      if (tk.t === 'ws') continue;
+      if (tk.t === 'punc' && tk.v === '{') {
+        stack.push({ kind: 'obj', keys: new Map(), name: pendingKey });
+        pendingKey = null; continue;
+      }
+      if (tk.t === 'punc' && tk.v === '[') { stack.push({ kind: 'arr', name: pendingKey }); pendingKey = null; continue; }
+      if (tk.t === 'punc' && (tk.v === '}' || tk.v === ']')) { stack.pop(); continue; }
+      if (tk.t === 'key') {
+        const top = stack[stack.length - 1];
+        let name;
+        try { name = JSON.parse(tk.v); } catch { name = tk.v; }
+        pendingKey = name;
+        if (top && top.kind === 'obj') {
+          const seen = top.keys.get(name);
+          if (seen !== undefined) {
+            const path = stack.filter((f) => f.name).map((f) => f.name).concat(name).join('.');
+            dups.push({ key: name, path, count: seen + 1 });
+            top.keys.set(name, seen + 1);
+          } else {
+            top.keys.set(name, 1);
+          }
+        }
+      }
+    }
+    return dups;
+  }
+
+  const pretty = (value) => JSON.stringify(value, null, 2);
+  const minify = (value) => JSON.stringify(value);
+
+  /** Stable stringification used for structural equality checks. */
+  function canonical(value) {
+    if (value === null || typeof value !== 'object') return JSON.stringify(value);
+    if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+    return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
+  }
+
+  return { tokenize, duplicateKeys, pretty, minify, canonical };
+})();
+
+/* ------------------------------------------------------------------ §6 --
+   Claim knowledge base + time formatting
+   ----------------------------------------------------------------------- */
+const Claims = (() => {
+  const REGISTERED = {
+    iss: { title: 'Issuer', spec: 'RFC 7519 §4.1.1', desc: 'Who issued the token. Verifiers should compare it against an allow-list they control.' },
+    sub: { title: 'Subject', spec: 'RFC 7519 §4.1.2', desc: 'The principal the token is about — usually a stable, opaque user identifier.' },
+    aud: { title: 'Audience', spec: 'RFC 7519 §4.1.3', desc: 'Who the token is intended for. A recipient must reject tokens that do not list it.' },
+    exp: { title: 'Expiration time', spec: 'RFC 7519 §4.1.4', desc: 'NumericDate after which the token must be rejected.' },
+    nbf: { title: 'Not before', spec: 'RFC 7519 §4.1.5', desc: 'NumericDate before which the token must be rejected.' },
+    iat: { title: 'Issued at', spec: 'RFC 7519 §4.1.6', desc: 'NumericDate the token was created; useful for age policies.' },
+    jti: { title: 'JWT ID', spec: 'RFC 7519 §4.1.7', desc: 'Unique identifier, typically used for replay detection and revocation lists.' },
+  };
+
+  const HEADER_PARAMS = {
+    alg: { title: 'Algorithm', spec: 'RFC 7515 §4.1.1', desc: 'Signature algorithm. Servers must pin the expected value instead of trusting this field.' },
+    typ: { title: 'Type', spec: 'RFC 7515 §4.1.9', desc: 'Media type of the token, conventionally "JWT" or e.g. "at+jwt" for access tokens.' },
+    cty: { title: 'Content type', spec: 'RFC 7515 §4.1.10', desc: 'Media type of the payload; used for nested JWTs.' },
+    kid: { title: 'Key ID', spec: 'RFC 7515 §4.1.4', desc: 'Hint identifying which key signed the token. Treat as untrusted input — never interpolate it into a path or query.' },
+    jku: { title: 'JWK Set URL', spec: 'RFC 7515 §4.1.2', desc: 'URL of a key set. Fetching keys from a token-supplied URL is a well-known vulnerability.' },
+    jwk: { title: 'Public key', spec: 'RFC 7515 §4.1.3', desc: 'An embedded public key. Trusting it lets anyone sign their own tokens.' },
+    x5u: { title: 'X.509 URL', spec: 'RFC 7515 §4.1.5', desc: 'URL of the signing certificate chain. Same risk as jku.' },
+    x5c: { title: 'X.509 chain', spec: 'RFC 7515 §4.1.6', desc: 'Embedded certificate chain, base64 (not base64url) DER.' },
+    x5t: { title: 'X.509 thumbprint (SHA-1)', spec: 'RFC 7515 §4.1.7', desc: 'SHA-1 thumbprint of the signing certificate.' },
+    'x5t#S256': { title: 'X.509 thumbprint (SHA-256)', spec: 'RFC 7515 §4.1.8', desc: 'SHA-256 thumbprint of the signing certificate.' },
+    crit: { title: 'Critical', spec: 'RFC 7515 §4.1.11', desc: 'Extensions that must be understood. A verifier that does not understand every listed name must reject the token.' },
+    enc: { title: 'Encryption', spec: 'RFC 7516', desc: 'Content-encryption algorithm — this belongs to JWE, not JWS.' },
+    zip: { title: 'Compression', spec: 'RFC 7516 §4.1.3', desc: 'Compression applied before encryption (JWE only).' },
+  };
+
+  const COMMON = {
+    name: 'Display name (OpenID Connect).',
+    given_name: 'First name (OpenID Connect).',
+    family_name: 'Surname (OpenID Connect).',
+    middle_name: 'Middle name (OpenID Connect).',
+    nickname: 'Casual name (OpenID Connect).',
+    preferred_username: 'Preferred username (OpenID Connect). Not guaranteed unique or stable.',
+    profile: 'Profile page URL (OpenID Connect).',
+    picture: 'Profile picture URL (OpenID Connect).',
+    website: 'Web page URL (OpenID Connect).',
+    email: 'Email address (OpenID Connect). Only trustworthy together with email_verified.',
+    email_verified: 'Whether the issuer verified the email address.',
+    gender: 'Gender (OpenID Connect).',
+    birthdate: 'Birth date (OpenID Connect) — personal data.',
+    zoneinfo: 'Time zone (OpenID Connect).',
+    locale: 'Locale (OpenID Connect).',
+    phone_number: 'Phone number (OpenID Connect) — personal data.',
+    phone_number_verified: 'Whether the issuer verified the phone number.',
+    address: 'Postal address (OpenID Connect) — personal data.',
+    updated_at: 'When the profile was last updated (NumericDate).',
+    auth_time: 'When the end-user authentication happened (NumericDate).',
+    nonce: 'Value binding an ID token to a client session; must match the request.',
+    acr: 'Authentication Context Class Reference.',
+    amr: 'Authentication Methods References, e.g. ["pwd","otp"].',
+    azp: 'Authorized party — the client the token was issued to.',
+    at_hash: 'Hash of the access token, binding it to this ID token.',
+    c_hash: 'Hash of the authorization code.',
+    sid: 'Session identifier, used for back-channel logout.',
+    scope: 'OAuth 2.0 scopes, space-delimited (RFC 8693).',
+    scp: 'Scopes as an array — a common non-standard variant.',
+    client_id: 'OAuth 2.0 client identifier (RFC 9068).',
+    token_use: 'Vendor field describing whether this is an access or ID token.',
+    roles: 'Application roles — authorisation data, meaningful only after verification.',
+    groups: 'Group membership — authorisation data, meaningful only after verification.',
+    permissions: 'Granted permissions — authorisation data.',
+    entitlements: 'Entitlements granted to the subject.',
+    act: 'Actor claim used for delegation (RFC 8693).',
+    may_act: 'Party allowed to act on behalf of the subject (RFC 8693).',
+    cnf: 'Confirmation key for proof-of-possession tokens (RFC 7800).',
+    htm: 'HTTP method binding for DPoP proofs (RFC 9449).',
+    htu: 'HTTP URI binding for DPoP proofs (RFC 9449).',
+    ath: 'Access-token hash for DPoP proofs (RFC 9449).',
+  };
+
+  const TIME_CLAIMS = new Set(['exp', 'nbf', 'iat', 'auth_time', 'updated_at']);
+
+  const kindOf = (name, where) => {
+    if (where === 'header') return HEADER_PARAMS[name] ? 'registered' : 'custom';
+    if (REGISTERED[name]) return 'registered';
+    if (COMMON[name]) return 'common';
+    return 'custom';
+  };
+
+  function typeOf(value) {
+    if (value === null) return 'null';
+    if (Array.isArray(value)) return 'array';
+    return typeof value;
+  }
+
+  function describe(name, where) {
+    if (where === 'header') {
+      const p = HEADER_PARAMS[name];
+      return p ? { title: p.title, desc: p.desc, spec: p.spec } : { title: 'Private header parameter', desc: 'Not defined by RFC 7515; specific to the issuing system.', spec: '' };
+    }
+    if (REGISTERED[name]) return { title: REGISTERED[name].title, desc: REGISTERED[name].desc, spec: REGISTERED[name].spec };
+    if (COMMON[name]) return { title: 'Widely used claim', desc: COMMON[name], spec: '' };
+    return { title: 'Private claim', desc: 'Not a registered claim; its meaning is defined by the issuing application.', spec: '' };
+  }
+
+  return { REGISTERED, HEADER_PARAMS, COMMON, TIME_CLAIMS, kindOf, typeOf, describe };
+})();
+
+const Time = (() => {
+  const UNITS = [
+    ['year', 31557600], ['month', 2629800], ['day', 86400],
+    ['hour', 3600], ['minute', 60], ['second', 1],
+  ];
+
+  /** "2 days, 4 hours" — at most two units, always positive. */
+  function duration(seconds, maxUnits = 2) {
+    let rest = Math.abs(Math.round(seconds));
+    if (rest < 1) return 'less than a second';
+    const out = [];
+    for (const [name, size] of UNITS) {
+      if (out.length >= maxUnits) break;
+      const n = Math.floor(rest / size);
+      if (n > 0) { out.push(`${n} ${name}${n === 1 ? '' : 's'}`); rest -= n * size; }
+    }
+    return out.join(', ');
+  }
+
+  const relative = (deltaSeconds) =>
+    deltaSeconds >= 0 ? `in ${duration(deltaSeconds)}` : `${duration(deltaSeconds)} ago`;
+
+  function absolute(numericDate) {
+    const d = new Date(numericDate * 1000);
+    if (Number.isNaN(d.getTime())) return { iso: 'invalid date', local: 'invalid date' };
+    return {
+      iso: d.toISOString().replace('.000', ''),
+      local: d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' }),
+    };
+  }
+
+  const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+  /** NumericDate sanity: seconds since epoch, not milliseconds, not a string. */
+  function inspectNumericDate(value) {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      if (value > 1e11) return { ok: false, reason: 'milliseconds', value };
+      if (value < 0) return { ok: false, reason: 'negative', value };
+      return { ok: true, value: Math.floor(value) };
+    }
+    if (typeof value === 'string' && /^\d+$/.test(value)) return { ok: false, reason: 'string', value: Number(value) };
+    return { ok: false, reason: 'type', value: null };
+  }
+
+  return { duration, relative, absolute, nowSeconds, inspectNumericDate };
+})();
+
+/* ------------------------------------------------------------------ §7 --
+   Analysis: temporal state, claim rows, diagnostics, security findings
+   ----------------------------------------------------------------------- */
+const Analysis = (() => {
+  const EXPIRING_SOON = 300;          // seconds
+  const LONG_LIFETIME = 30 * 86400;   // seconds
+  const BIG_PAYLOAD = 4096;           // bytes
+
+  const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+  /* --- temporal ------------------------------------------------------- */
+  function temporal(payload, now) {
+    const t = { now, iat: null, nbf: null, exp: null, issues: [] };
+    for (const k of ['iat', 'nbf', 'exp']) {
+      if (!isPlainObject(payload) || payload[k] === undefined) continue;
+      const info = Time.inspectNumericDate(payload[k]);
+      t[k] = info;
+      if (!info.ok) t.issues.push({ claim: k, reason: info.reason, raw: payload[k] });
+    }
+    const exp = t.exp && t.exp.ok ? t.exp.value : null;
+    const nbf = t.nbf && t.nbf.ok ? t.nbf.value : null;
+    const iat = t.iat && t.iat.ok ? t.iat.value : null;
+
+    let state = 'unknown';
+    if (nbf !== null && now < nbf) state = 'pending';
+    else if (exp !== null && now >= exp) state = 'expired';
+    else if (exp !== null && exp - now <= EXPIRING_SOON) state = 'expiring';
+    else if (exp !== null || nbf !== null || iat !== null) state = 'active';
+
+    const labels = {
+      unknown:  { label: 'No lifetime claims', tone: 'muted',  detail: 'The payload contains no exp, nbf or iat, so this token never expires on its own.' },
+      pending:  { label: 'Not active yet',     tone: 'warn',   detail: nbf !== null ? `Becomes valid ${Time.relative(nbf - now)} (nbf).` : '' },
+      active:   { label: 'Active',             tone: 'ok',     detail: exp !== null ? `Expires ${Time.relative(exp - now)}.` : 'No expiry claim present.' },
+      expiring: { label: 'Expiring soon',      tone: 'warn',   detail: exp !== null ? `Expires ${Time.relative(exp - now)}.` : '' },
+      expired:  { label: 'Expired',            tone: 'danger', detail: exp !== null ? `Expired ${Time.relative(exp - now)}.` : '' },
+    };
+    return { ...t, values: { iat, nbf, exp }, state, ...labels[state] };
+  }
+
+  /* --- claim rows ----------------------------------------------------- */
+  function interpret(name, value, now) {
+    const type = Claims.typeOf(value);
+    if (Claims.TIME_CLAIMS.has(name)) {
+      const info = Time.inspectNumericDate(value);
+      if (!info.ok) {
+        const why = {
+          milliseconds: 'Looks like milliseconds — NumericDate must be **seconds** since the epoch.',
+          string: 'Encoded as a string — NumericDate must be a JSON number.',
+          negative: 'Negative value.',
+          type: 'Not a number, so it is not a valid NumericDate.',
+        }[info.reason];
+        return { text: why.replace(/\*\*/g, ''), tone: 'danger' };
+      }
+      const abs = Time.absolute(info.value);
+      return { text: `${abs.local}  ·  ${abs.iso}  ·  ${Time.relative(info.value - now)}`, tone: 'normal' };
+    }
+    if (name === 'aud') {
+      if (type === 'array') return { text: `${value.length} audience${value.length === 1 ? '' : 's'}: ${value.join(', ')}`, tone: 'normal' };
+      if (type === 'string') return { text: 'Single audience.', tone: 'normal' };
+      return { text: 'aud must be a string or an array of strings.', tone: 'danger' };
+    }
+    if (name === 'scope' && type === 'string') {
+      const list = value.split(/\s+/).filter(Boolean);
+      return { text: `${list.length} scope${list.length === 1 ? '' : 's'}: ${list.join(' · ')}`, tone: 'normal' };
+    }
+    if (name === 'alg') {
+      const spec = Algs.get(value);
+      if (value === 'none') return { text: 'Unsecured JWS — no signature at all.', tone: 'danger' };
+      return spec ? { text: spec.label, tone: 'normal' } : { text: 'Not a JWS algorithm jwtforge can verify.', tone: 'danger' };
+    }
+    if (name === 'typ' && type === 'string') {
+      const v = value.toLowerCase();
+      if (v === 'jwt') return { text: 'Conventional value for a JWT.', tone: 'normal' };
+      if (v === 'at+jwt' || v === 'application/at+jwt') return { text: 'OAuth 2.0 JWT access token (RFC 9068).', tone: 'normal' };
+      return { text: 'Non-standard media type.', tone: 'warn' };
+    }
+    if (type === 'boolean') return { text: '', tone: 'normal' };
+    if (type === 'array') return { text: `${value.length} item${value.length === 1 ? '' : 's'}`, tone: 'normal' };
+    if (type === 'object') return { text: `${Object.keys(value).length} propert${Object.keys(value).length === 1 ? 'y' : 'ies'}`, tone: 'normal' };
+    if (type === 'number' && Number.isInteger(value) && value > 946684800 && value < 4102444800) {
+      const abs = Time.absolute(value);
+      return { text: `Possibly a Unix timestamp: ${abs.iso}`, tone: 'muted' };
+    }
+    if (type === 'string' && value.split('.').length === 3 && Codec.isB64u(value.split('.')[0]) && value.length > 40) {
+      return { text: 'Looks like a nested JWT.', tone: 'warn' };
+    }
+    return { text: '', tone: 'normal' };
+  }
+
+  function claimRows(obj, where, now) {
+    if (!isPlainObject(obj)) return [];
+    return Object.keys(obj).map((name) => {
+      const value = obj[name];
+      const meta = Claims.describe(name, where);
+      return {
+        name,
+        kind: Claims.kindOf(name, where),
+        type: Claims.typeOf(value),
+        raw: JSON.stringify(value),
+        interpreted: interpret(name, value, now),
+        title: meta.title,
+        desc: meta.desc,
+        spec: meta.spec,
+      };
+    });
+  }
+
+  /* --- sensitive data heuristics -------------------------------------- */
+  const SENSITIVE_KEYS = [
+    [/(^|[_\-.])(password|passwd|pwd)([_\-.]|$)/i, 'a password'],
+    [/(^|[_\-.])(secret|client_secret|app_secret)([_\-.]|$)/i, 'a secret'],
+    [/(^|[_\-.])(api[_\-]?key|access[_\-]?key|secret[_\-]?key|private[_\-]?key)([_\-.]|$)/i, 'a key'],
+    [/(^|[_\-.])(refresh[_\-]?token|access[_\-]?token|id[_\-]?token|session[_\-]?token)([_\-.]|$)/i, 'another token'],
+    [/(^|[_\-.])(ssn|social[_\-]?security|national[_\-]?id|tax[_\-]?id)([_\-.]|$)/i, 'a government identifier'],
+    [/(^|[_\-.])(credit[_\-]?card|card[_\-]?number|cc[_\-]?num|pan|cvv|cvc)([_\-.]|$)/i, 'payment card data'],
+    [/(^|[_\-.])(iban|account[_\-]?number|routing[_\-]?number|sort[_\-]?code)([_\-.]|$)/i, 'bank account data'],
+    [/(^|[_\-.])(passport|driver[_\-]?licen[cs]e)([_\-.]|$)/i, 'an identity document number'],
+    [/(^|[_\-.])(pin|otp|mfa[_\-]?code|totp)([_\-.]|$)/i, 'a one-time credential'],
+    [/(^|[_\-.])(authorization|cookie|set[_\-]?cookie)([_\-.]|$)/i, 'a raw credential header'],
+    [/(^|[_\-.])(dob|date[_\-]?of[_\-]?birth|birthdate)([_\-.]|$)/i, 'a date of birth'],
+  ];
+
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  function luhnValid(digits) {
+    let sum = 0, alt = false;
+    for (let i = digits.length - 1; i >= 0; i--) {
+      let d = digits.charCodeAt(i) - 48;
+      if (alt) { d *= 2; if (d > 9) d -= 9; }
+      sum += d; alt = !alt;
+    }
+    return sum % 10 === 0;
+  }
+
+  function walkStrings(value, path, visit, depth = 0) {
+    if (depth > 8) return;
+    if (typeof value === 'string') { visit(value, path); return; }
+    if (Array.isArray(value)) { value.forEach((v, i) => walkStrings(v, `${path}[${i}]`, visit, depth + 1)); return; }
+    if (isPlainObject(value)) {
+      for (const k of Object.keys(value)) walkStrings(value[k], path ? `${path}.${k}` : k, visit, depth + 1);
+    }
+  }
+
+  function scanSensitive(payload) {
+    const hits = [];
+    if (!isPlainObject(payload)) return hits;
+    const seenKeys = new Set();
+    const visitKeys = (obj, prefix, depth) => {
+      if (!isPlainObject(obj) || depth > 6) return;
+      for (const k of Object.keys(obj)) {
+        for (const [re, what] of SENSITIVE_KEYS) {
+          if (re.test(k) && !seenKeys.has(k)) {
+            seenKeys.add(k);
+            hits.push({ kind: 'key', path: prefix ? `${prefix}.${k}` : k, what });
+            break;
+          }
+        }
+        const v = obj[k];
+        if (isPlainObject(v)) visitKeys(v, prefix ? `${prefix}.${k}` : k, depth + 1);
+        else if (Array.isArray(v)) v.forEach((item, i) => visitKeys(item, `${prefix ? prefix + '.' : ''}${k}[${i}]`, depth + 1));
+      }
+    };
+    visitKeys(payload, '', 0);
+
+    walkStrings(payload, '', (str, path) => {
+      if (EMAIL_RE.test(str)) hits.push({ kind: 'value', path, what: 'an email address' });
+      const digits = str.replace(/[\s-]/g, '');
+      if (/^\d{13,19}$/.test(digits) && luhnValid(digits)) hits.push({ kind: 'value', path, what: 'a number that passes the Luhn check (payment card?)' });
+      if (/^-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(str)) hits.push({ kind: 'value', path, what: 'an embedded private key' });
+      if (str.split('.').length === 3 && str.length > 60 && Codec.isB64u(str.split('.')[0])) hits.push({ kind: 'value', path, what: 'a nested JWT' });
+    });
+    return hits;
+  }
+
+  /* --- secret strength ------------------------------------------------- */
+  const WEAK_SECRETS = new Set([
+    'secret', 'password', 'passw0rd', '123456', '12345678', 'changeit', 'changeme',
+    'your-256-bit-secret', 'your-384-bit-secret', 'your-512-bit-secret', 'a-string-secret-at-least-256-bits-long',
+    'test', 'testing', 'qwerty', 'admin', 'key', 'jwt', 'jwtsecret', 'mysecret', 'supersecret',
+    'letmein', 'secretkey', 'topsecret', 'shhhh', 'hello', 'foo', 'bar',
+  ]);
+
+  function secretStrength(secret, alg) {
+    const spec = Algs.get(alg);
+    const bytes = Codec.utf8ToBytes(secret).length;
+    const need = spec && spec.hashBytes ? spec.hashBytes : 32;
+    const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((re) => re.test(secret)).length;
+    const alphabet = [26, 26, 10, 33].filter((_, i) => [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/][i].test(secret))
+      .reduce((a, b) => a + b, 0) || 1;
+    const entropy = Math.round(secret.length * Math.log2(alphabet));
+    const common = WEAK_SECRETS.has(secret.toLowerCase().trim());
+    let level = 'ok';
+    if (common || bytes < 8) level = 'danger';
+    else if (bytes < need || entropy < 112 || classes < 2) level = 'warn';
+    return { bytes, need, entropy, classes, common, level };
+  }
+
+  /* --- findings -------------------------------------------------------- */
+  /**
+   * Build the ordered list of security / correctness findings.
+   * @returns {Array<{level:'danger'|'warn'|'info'|'ok', title:string, detail:string}>}
+   */
+  function findings(ctx) {
+    const out = [];
+    const add = (level, title, detail) => out.push({ level, title, detail });
+    const { parsed, headerValue, payloadValue, headerText, payloadText, verify, keyState, now } = ctx;
+
+    if (!parsed || !parsed.token) return out;
+
+    /* structure */
+    if (parsed.structuralError) {
+      add('danger', 'Malformed token', parsed.structuralError);
+    }
+    for (const seg of [parsed.header, parsed.payload]) {
+      if (!seg) continue;
+      if (seg.decodeError) add('danger', `Undecodable ${seg.name} segment`, seg.decodeError);
+      else if (seg.jsonError) add('danger', `${seg.name[0].toUpperCase()}${seg.name.slice(1)} is not valid JSON`, `${seg.jsonError}. The bytes decoded correctly, so the issue is in the JSON itself.`);
+      if (seg.lossy) add('warn', `${seg.name} contains invalid UTF-8`, 'Some bytes could not be decoded as UTF-8 and were replaced with U+FFFD. JWT segments must be UTF-8 encoded JSON.');
+    }
+    if (parsed.signature && parsed.signature.error) add('danger', 'Signature segment is not Base64URL', parsed.signature.error);
+
+    if (parsed.header && parsed.header.json !== undefined && !isPlainObject(parsed.header.json)) {
+      add('danger', 'Header is not a JSON object', 'RFC 7515 requires the JOSE header to be a JSON object.');
+    }
+    if (parsed.payload && parsed.payload.json !== undefined && !isPlainObject(parsed.payload.json)) {
+      add('warn', 'Payload is not a JSON object', 'A JWS payload may be any octet sequence, but JWT claims require a JSON object. No claim validation is possible here.');
+    }
+
+    /* duplicate keys */
+    for (const [text, where] of [[headerText, 'header'], [payloadText, 'payload']]) {
+      if (!text) continue;
+      let dups = [];
+      try { dups = Json5.duplicateKeys(text); } catch { /* ignore */ }
+      for (const d of dups) {
+        add('warn', `Duplicate key "${d.key}" in the ${where}`,
+          `The key appears ${d.count} times at ${d.path || d.key}. JSON parsers keep the last occurrence, so different libraries can disagree about the token's meaning — a known parser-confusion trick.`);
+      }
+    }
+
+    /* algorithm */
+    const alg = headerValue && typeof headerValue.alg === 'string' ? headerValue.alg : null;
+    if (isPlainObject(headerValue)) {
+      if (headerValue.alg === undefined) {
+        add('danger', 'Header has no "alg"', 'RFC 7515 requires the alg header parameter. Verifiers cannot know how to check the signature.');
+      } else if (typeof headerValue.alg !== 'string') {
+        add('danger', '"alg" is not a string', 'The alg header parameter must be a string from the JWA registry.');
+      } else if (alg === 'none') {
+        add('danger', 'Unsecured token: alg is "none"',
+          'This token carries no signature, so anybody can create or modify it. jwtforge will never report it as verified. Servers must reject "none" unless they are deliberately handling an already-authenticated channel.');
+      } else if (!Algs.get(alg)) {
+        const known = Algs.KNOWN_UNSUPPORTED[alg];
+        add(known ? 'warn' : 'danger', `Unsupported algorithm "${alg}"`,
+          known || 'This is not a JWS signature algorithm jwtforge recognises. Check for a typo, or for an attacker-supplied value.');
+      }
+    }
+
+    if (parsed.ok && alg && parsed.signature) {
+      const spec = Algs.get(alg);
+      const len = parsed.signature.bytes ? parsed.signature.bytes.length : 0;
+      if (alg === 'none' && len > 0) {
+        add('warn', 'alg "none" with a non-empty signature', 'An unsecured JWS must have an empty third segment. Some libraries ignore the signature here, others reject the token.');
+      }
+      if (spec && spec.family === 'HMAC' && len && len !== spec.hashBytes) {
+        add('warn', 'Signature length does not match the algorithm', `${alg} produces ${spec.hashBytes} bytes, but this signature is ${len}.`);
+      }
+      if (spec && spec.family === 'ECDSA' && len && len !== spec.sigSize * 2) {
+        add('warn', 'ECDSA signature is not in JWS format', `${alg} requires ${spec.sigSize * 2} bytes of raw r‖s; this signature is ${len} bytes${len > 8 && parsed.signature.bytes[0] === 0x30 ? ' and looks ASN.1 DER encoded' : ''}.`);
+      }
+      if (spec && spec.kind === 'asymmetric' && spec.keyType === 'RSA' && len && len < 256) {
+        add('warn', 'RSA signature is short', `A ${len * 8}-bit signature implies an RSA key smaller than 2048 bits, which is below current guidance.`);
+      }
+      if (alg !== 'none' && len === 0) {
+        add('danger', 'Signature segment is empty', `The header declares ${alg}, but no signature is present. This token cannot be authentic.`);
+      }
+    }
+
+    /* dangerous header parameters */
+    if (isPlainObject(headerValue)) {
+      for (const p of ['jku', 'x5u']) {
+        if (headerValue[p] !== undefined) {
+          add('danger', `Header contains "${p}"`, `The token points at ${String(headerValue[p]).slice(0, 120)} for its key. Fetching verification keys from a location chosen by the token lets an attacker sign their own tokens. Always resolve keys from your own configuration.`);
+        }
+      }
+      if (headerValue.jwk !== undefined) {
+        add('danger', 'Header embeds a public key ("jwk")', 'If a verifier trusts an embedded key, anyone can mint valid tokens. The embedded key must be matched against a trusted set before use.');
+      }
+      if (headerValue.crit !== undefined) {
+        add('warn', 'Header marks extensions as critical ("crit")', `A verifier that does not understand every name in ${JSON.stringify(headerValue.crit)} must reject the token outright.`);
+      }
+      if (typeof headerValue.kid === 'string' && /[\\/.]{2}|[<>'"();]|\bselect\b/i.test(headerValue.kid)) {
+        add('warn', 'Suspicious "kid" value', 'The key ID contains characters typical of path-traversal or injection payloads. Never use kid directly in a file path, SQL query or shell command.');
+      }
+      if (headerValue.enc !== undefined) {
+        add('warn', 'Header contains "enc"', 'The enc parameter belongs to JWE. In a three-segment JWS it is meaningless and may indicate a malformed or crafted token.');
+      }
+    }
+
+    /* temporal */
+    const time = ctx.time;
+    if (isPlainObject(payloadValue)) {
+      for (const issue of time.issues) {
+        const asMs = new Date(Number(issue.raw));
+        const msText = Number.isFinite(asMs.getTime()) ? asMs.toISOString().replace('.000', '') : 'an invalid date';
+        const why = {
+          milliseconds: `"${issue.claim}" appears to be in milliseconds (${issue.raw}). NumericDate counts **seconds** since 1970-01-01T00:00:00Z, so a verifier reads this as a date tens of thousands of years away; divided by 1000 it means ${msText}.`,
+          string: `"${issue.claim}" is the string ${JSON.stringify(issue.raw)}. NumericDate must be a JSON number; many libraries reject or mis-handle strings.`,
+          negative: `"${issue.claim}" is negative.`,
+          type: `"${issue.claim}" is ${Claims.typeOf(issue.raw)}, not a number, so it is not a valid NumericDate.`,
+        }[issue.reason];
+        add('danger', `Malformed "${issue.claim}" claim`, why.replace(/\*\*/g, ''));
+      }
+      const { iat, nbf, exp } = time.values;
+      if (exp === null && payloadValue.exp === undefined) {
+        add('warn', 'No expiry claim', 'Without exp the token is valid forever unless the server maintains its own revocation state. Short-lived tokens are strongly preferred.');
+      }
+      if (exp !== null && now >= exp) add('warn', 'Token has expired', `exp was ${Time.absolute(exp).iso} (${Time.relative(exp - now)}). A correct verifier rejects it regardless of the signature.`);
+      if (nbf !== null && now < nbf) add('warn', 'Token is not valid yet', `nbf is ${Time.absolute(nbf).iso} (${Time.relative(nbf - now)}).`);
+      if (iat !== null && iat > now + 60) add('warn', '"iat" is in the future', `Issued at ${Time.absolute(iat).iso}, which is ${Time.relative(iat - now)}. Usually a clock-skew problem — or a forged token.`);
+      if (exp !== null && iat !== null && exp < iat) add('danger', 'Token expires before it was issued', 'exp is earlier than iat, so the token was never valid.');
+      if (exp !== null && nbf !== null && nbf >= exp) add('danger', '"nbf" is at or after "exp"', 'The validity window is empty; the token can never be used.');
+      if (exp !== null && iat !== null && exp - iat > LONG_LIFETIME) {
+        add('warn', 'Very long lifetime', `This token is valid for ${Time.duration(exp - iat)}. Long-lived bearer tokens are hard to revoke; prefer short expiry with refresh.`);
+      }
+      if (payloadValue.iss === undefined) add('info', 'No "iss" claim', 'Without an issuer, a verifier cannot tell which system minted the token — important as soon as more than one issuer exists.');
+      if (payloadValue.aud === undefined) add('info', 'No "aud" claim', 'Without an audience, a token issued for one service can be replayed against another that trusts the same key.');
+      if (payloadValue.jti === undefined) add('info', 'No "jti" claim', 'A unique identifier makes replay detection and targeted revocation possible.');
+    }
+
+    /* payload content */
+    for (const hit of scanSensitive(payloadValue)) {
+      add('warn', hit.kind === 'key' ? `Sensitive-looking claim "${hit.path}"` : `Sensitive-looking value at "${hit.path}"`,
+        `This looks like ${hit.what}. Remember that the payload is only Base64URL encoded — every holder of the token can read it. Keep secrets and unnecessary personal data out of JWTs.`);
+    }
+    if (parsed.payload && parsed.payload.bytes && parsed.payload.bytes.length > BIG_PAYLOAD) {
+      add('warn', 'Large payload', `${parsed.payload.bytes.length} bytes decoded. Large tokens overflow cookie and HTTP header limits (commonly 4 KB) and slow every request that carries them.`);
+    }
+
+    /* key handling */
+    if (keyState && keyState.keyText && /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(keyState.keyText)) {
+      add('warn', 'A private key is loaded in this tab',
+        'It stays in memory and is never stored or transmitted, but avoid pasting production private keys into any tool. Generate a throw-away key pair for debugging instead — the button next to the key box does exactly that.');
+    }
+    if (keyState && keyState.secret && alg && Algs.get(alg) && Algs.get(alg).kind === 'secret') {
+      const s = secretStrength(keyState.secret, alg);
+      if (s.common) {
+        add('danger', 'The shared secret is a well-known value',
+          'This secret appears in public wordlists and sample code. Any token signed with it can be forged instantly. Replace it with random bytes from a CSPRNG.');
+      } else if (s.bytes < 8) {
+        add('danger', 'The shared secret is extremely short', `${s.bytes} bytes. HMAC keys of this size fall to brute force in seconds.`);
+      } else if (s.bytes < s.need) {
+        add('warn', 'The shared secret is shorter than the hash output',
+          `${s.bytes} bytes supplied; RFC 7518 §3.2 requires a key of at least ${s.need} bytes for ${alg}. Short secrets are the usual way HS256 tokens get cracked offline.`);
+      } else if (s.entropy < 112) {
+        add('warn', 'The shared secret looks low-entropy', `Roughly ${s.entropy} bits estimated from its character set. Use random bytes rather than a memorable phrase.`);
+      }
+    }
+
+    /* verification posture */
+    if (verify) {
+      if (verify.state === 'verified') {
+        add('ok', 'Signature verified', `The signature is valid for ${verify.alg} with the key you supplied${verify.note ? `. ${verify.note}` : '.'} Claim checks (exp, nbf, iss, aud) are still your application's responsibility.`);
+      } else if (verify.state === 'invalid') {
+        add('danger', 'Signature does not match', 'The token was not signed with this key, or its contents were modified after signing. Treat every claim above as attacker-controlled.');
+      } else if (verify.state === 'idle' || verify.state === 'missing-key') {
+        add('info', 'Not verified', 'The token has only been decoded. Decoding proves nothing about authenticity — supply the key and verify before trusting any claim.');
+      }
+    }
+
+    const order = { danger: 0, warn: 1, ok: 2, info: 3 };
+    return out.sort((a, b) => order[a.level] - order[b.level]);
+  }
+
+  /* --- diagnostics ----------------------------------------------------- */
+  function diagnostics(ctx) {
+    const { parsed, headerValue, time, now } = ctx;
+    const cards = [];
+    const push = (label, value, sub) => cards.push({ label, value, sub });
+    if (!parsed || !parsed.token) return cards;
+
+    const segBytes = (seg) => (seg && seg.bytes ? seg.bytes.length : 0);
+    push('Token length', `${parsed.token.length}`, 'characters, compact serialisation');
+    push('Segments', `${parsed.parts.length}`, parsed.parts.length === 3 ? 'header · payload · signature' : 'expected 3');
+    if (parsed.header) push('Header segment', `${parsed.parts[0].length} ch`, `${segBytes(parsed.header)} bytes decoded`);
+    if (parsed.payload) push('Payload segment', `${parsed.parts[1].length} ch`, `${segBytes(parsed.payload)} bytes decoded`);
+    if (parsed.signature) push('Signature segment', `${parsed.signature.raw.length} ch`, `${segBytes(parsed.signature)} bytes decoded`);
+
+    const alg = headerValue && typeof headerValue.alg === 'string' ? headerValue.alg : '—';
+    const spec = Algs.get(alg);
+    push('Algorithm', alg, spec ? spec.label : 'not a recognised JWS algorithm');
+    push('Type (typ)', headerValue && headerValue.typ !== undefined ? String(headerValue.typ) : '—',
+      headerValue && headerValue.typ !== undefined ? 'from the JOSE header' : 'header parameter absent');
+    if (headerValue && headerValue.kid !== undefined) push('Key ID (kid)', String(headerValue.kid), 'signing key hint');
+
+    if (time && time.values.iat !== null) push('Token age', Time.duration(now - time.values.iat), `issued ${Time.absolute(time.values.iat).iso}`);
+    if (time && time.values.exp !== null && time.values.iat !== null) push('Configured lifetime', Time.duration(time.values.exp - time.values.iat), 'exp − iat');
+    if (time && time.values.exp !== null) {
+      push('Expiry state', time.state === 'expired' ? 'Expired' : (time.state === 'pending' ? 'Not active yet' : 'Within window'),
+        time.state === 'expired' ? `${Time.duration(now - time.values.exp)} ago` : `${Time.duration(time.values.exp - now)} remaining`);
+    }
+    if (parsed.signature && parsed.signature.bytes && parsed.signature.bytes.length) {
+      const hex = Codec.bytesToHex(parsed.signature.bytes.subarray(0, 8), 1);
+      push('Signature prefix', hex, `first 8 of ${parsed.signature.bytes.length} bytes`);
+    }
+    return cards;
+  }
+
+  function analyze(ctx) {
+    const now = ctx.now != null ? ctx.now : Time.nowSeconds();
+    const time = temporal(ctx.payloadValue, now);
+    const full = { ...ctx, now, time };
+    return {
+      now,
+      time,
+      findings: findings(full),
+      diagnostics: diagnostics(full),
+      headerClaims: claimRows(ctx.headerValue, 'header', now),
+      payloadClaims: claimRows(ctx.payloadValue, 'payload', now),
+    };
+  }
+
+  return { analyze, temporal, claimRows, secretStrength, scanSensitive, EXPIRING_SOON };
+})();
+
+/* ==== CORE:END ========================================================== */
+
+/* ------------------------------------------------------------------ §8 --
+   UI primitives: DOM helpers, preferences, theme, toasts, editors
+   ----------------------------------------------------------------------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+/**
+ * Build an element. Every text value goes through textContent / text nodes,
+ * so user-supplied strings can never be interpreted as markup.
+ */
+function el(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  if (attrs) {
+    for (const key of Object.keys(attrs)) {
+      const v = attrs[key];
+      if (v == null || v === false) continue;
+      if (key === 'class') node.className = v;
+      else if (key === 'text') node.textContent = String(v);
+      else if (key === 'dataset') Object.assign(node.dataset, v);
+      else if (key.startsWith('on') && typeof v === 'function') node.addEventListener(key.slice(2).toLowerCase(), v);
+      else node.setAttribute(key, v === true ? '' : String(v));
+    }
+  }
+  for (const child of children.flat()) {
+    if (child == null || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+const clear = (node) => { node.replaceChildren(); return node; };
+
+/* --- preferences (UI only — never tokens, secrets or keys) ------------- */
+const Prefs = (() => {
+  const KEY = 'jwtforge.prefs.v1';
+  const ALLOWED = ['theme', 'split', 'autoRegen', 'tab'];
+  let data = {};
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      for (const k of ALLOWED) if (parsed[k] !== undefined) data[k] = parsed[k];
+    }
+  } catch { data = {}; }
+
+  const get = (k, fallback) => (data[k] === undefined ? fallback : data[k]);
+  function set(k, v) {
+    if (!ALLOWED.includes(k)) return;          // hard guard against leaking sensitive state
+    data[k] = v;
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode */ }
+  }
+  return { get, set, ALLOWED };
+})();
+
+/* --- toasts ------------------------------------------------------------ */
+const Toast = (() => {
+  const host = $('#toasts');
+  function show(message, tone = 'info', ms = 2600) {
+    const node = el('div', { class: 'toast', dataset: { tone }, role: 'status' }, message);
+    host.append(node);
+    setTimeout(() => {
+      node.style.transition = 'opacity .2s';
+      node.style.opacity = '0';
+      setTimeout(() => node.remove(), 220);
+    }, ms);
+  }
+  return { show };
+})();
+
+/* --- clipboard --------------------------------------------------------- */
+async function copyText(text, what) {
+  if (!text) { Toast.show(`Nothing to copy for ${what}.`, 'info'); return; }
+  try {
+    await navigator.clipboard.writeText(text);
+    Toast.show(`${what} copied to the clipboard.`, 'ok');
+  } catch {
+    const ta = el('textarea', { style: 'position:fixed;opacity:0;left:-9999px' });
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    let done = false;
+    try { done = document.execCommand('copy'); } catch { done = false; }
+    ta.remove();
+    Toast.show(done ? `${what} copied to the clipboard.` : 'The browser blocked clipboard access — select the text and copy manually.', done ? 'ok' : 'danger');
+  }
+}
+
+function downloadFile(name, text, type = 'application/json') {
+  const blob = new Blob([text], { type: `${type};charset=utf-8` });
+  const url = URL.createObjectURL(blob);
+  const a = el('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* --- theme ------------------------------------------------------------- */
+const Theme = (() => {
+  const media = window.matchMedia('(prefers-color-scheme: dark)');
+  let mode = Prefs.get('theme', 'system');
+
+  function paint() {
+    const effective = mode === 'system' ? (media.matches ? 'dark' : 'light') : mode;
+    document.documentElement.setAttribute('data-theme', effective);
+    $$('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === mode)));
+  }
+  function set(next) { mode = next; Prefs.set('theme', next); paint(); }
+  function cycle() { set({ light: 'dark', dark: 'system', system: 'light' }[mode] || 'dark'); Toast.show(`Theme: ${mode}`, 'info', 1400); }
+
+  media.addEventListener('change', () => { if (mode === 'system') paint(); });
+  return { paint, set, cycle, get mode() { return mode; } };
+})();
+
+/* --- syntax-highlighting editor ---------------------------------------- */
+const HIGHLIGHT_LIMIT = 40000;   // characters; beyond this, colouring is skipped
+
+class CodeEditor {
+  /**
+   * @param {HTMLElement} root  wrapper containing <pre class="hl"> and <textarea>
+   * @param {{mode:'jwt'|'json', onInput?:Function, onBlur?:Function}} options
+   */
+  constructor(root, options) {
+    this.root = root;
+    this.pre = $('.hl', root);
+    this.ta = $('textarea', root);
+    this.mode = options.mode;
+    this.onInput = options.onInput || (() => {});
+    this.silent = false;
+
+    this.ta.addEventListener('input', () => {
+      this.paint();
+      if (!this.silent) this.onInput(this.ta.value);
+    });
+    this.ta.addEventListener('scroll', () => {
+      this.pre.scrollTop = this.ta.scrollTop;
+      this.pre.scrollLeft = this.ta.scrollLeft;
+    });
+    this.ta.addEventListener('focus', () => root.classList.add('is-focused'));
+    this.ta.addEventListener('blur', () => root.classList.remove('is-focused'));
+    /* Tab inserts two spaces inside JSON editors instead of leaving the field. */
+    if (this.mode === 'json') {
+      this.ta.addEventListener('keydown', (e) => {
+        if (e.key !== 'Tab' || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+        e.preventDefault();
+        const { selectionStart: s, selectionEnd: t, value } = this.ta;
+        this.ta.value = `${value.slice(0, s)}  ${value.slice(t)}`;
+        this.ta.selectionStart = this.ta.selectionEnd = s + 2;
+        this.ta.dispatchEvent(new Event('input'));
+      });
+    }
+  }
+
+  get value() { return this.ta.value; }
+
+  /** Replace the content without emitting an input event. */
+  setValue(text, { keepCaret = false } = {}) {
+    if (this.ta.value === text) { this.paint(); return; }
+    const caret = this.ta.selectionStart;
+    this.silent = true;
+    this.ta.value = text;
+    this.silent = false;
+    if (keepCaret) {
+      const pos = Math.min(caret, text.length);
+      try { this.ta.setSelectionRange(pos, pos); } catch { /* detached */ }
+    }
+    this.paint();
+  }
+
+  focus() { this.ta.focus(); }
+  setInvalid(flag) { this.root.classList.toggle('is-invalid', !!flag); }
+
+  paint() {
+    const text = this.ta.value;
+    this.root.classList.toggle('is-empty', text.length === 0);
+    const frag = document.createDocumentFragment();
+    if (text.length > HIGHLIGHT_LIMIT) frag.append(document.createTextNode(text));
+    else if (this.mode === 'jwt') this.paintJwt(text, frag);
+    else this.paintJson(text, frag);
+    frag.append(document.createTextNode('\n'));       // keeps scroll height in step
+    this.pre.replaceChildren(frag);
+    this.pre.scrollTop = this.ta.scrollTop;
+  }
+
+  paintJwt(text, frag) {
+    const classes = ['t-h', 't-p', 't-s'];
+    const parts = text.split('.');
+    parts.forEach((part, i) => {
+      if (i > 0) frag.append(el('span', { class: 't-dot' }, '.'));
+      const cls = classes[i] || 't-bad';
+      /* split each segment into runs of legal / illegal Base64URL characters */
+      const runs = part.match(/[A-Za-z0-9_-]+|[^A-Za-z0-9_-]+/g) || [];
+      for (const run of runs) {
+        const legal = /^[A-Za-z0-9_-]/.test(run);
+        frag.append(el('span', { class: legal ? cls : 't-bad' }, run));
+      }
+    });
+  }
+
+  paintJson(text, frag) {
+    const map = { key: 'j-key', str: 'j-str', num: 'j-num', bool: 'j-bool', null: 'j-null', punc: 'j-punc', err: 'j-err' };
+    for (const tk of Json5.tokenize(text)) {
+      if (tk.t === 'ws') { frag.append(document.createTextNode(tk.v)); continue; }
+      frag.append(el('span', { class: map[tk.t] || '' }, tk.v));
+    }
+  }
+}
+
+/* --- tabs -------------------------------------------------------------- */
+const Tabs = (() => {
+  const buttons = $$('[role="tab"]');
+  function select(id, { focus = false } = {}) {
+    if (!buttons.some((b) => b.id === id)) id = buttons[0].id;
+    buttons.forEach((b) => {
+      const on = b.id === id;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(b.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !on;
+      if (on && focus) b.focus();
+    });
+    Prefs.set('tab', id);
+  }
+  buttons.forEach((b, i) => {
+    b.addEventListener('click', () => select(b.id));
+    b.addEventListener('keydown', (e) => {
+      const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!delta) return;
+      e.preventDefault();
+      select(buttons[(i + delta + buttons.length) % buttons.length].id, { focus: true });
+    });
+  });
+  return { select, buttons };
+})();
+
+/* --- dialogs ----------------------------------------------------------- */
+const Dialogs = (() => {
+  function open(dlg) {
+    if (typeof dlg.showModal === 'function') { if (!dlg.open) dlg.showModal(); }
+    else { dlg.setAttribute('open', ''); }                       // very old browsers
+  }
+  function close(dlg) {
+    if (typeof dlg.close === 'function') { if (dlg.open) dlg.close(); }
+    else dlg.removeAttribute('open');
+  }
+  $$('[data-close-dialog]').forEach((b) => b.addEventListener('click', () => close(b.closest('dialog'))));
+  $$('dialog.modal').forEach((dlg) => {
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) close(dlg); });   // click on backdrop
+  });
+  return { open, close };
+})();
+
+/* --- splitter ---------------------------------------------------------- */
+(() => {
+  const splitter = $('#splitter');
+  const workspace = $('#workspace');
+  const apply = (pct) => {
+    const clamped = Math.min(70, Math.max(25, pct));
+    document.documentElement.style.setProperty('--split', `${clamped}%`);
+    splitter.setAttribute('aria-valuenow', String(Math.round(clamped)));
+    return clamped;
+  };
+  apply(Number(Prefs.get('split', 44)));
+
+  let dragging = false;
+  const fromEvent = (e) => {
+    const rect = workspace.getBoundingClientRect();
+    return ((e.clientX - rect.left) / rect.width) * 100;
+  };
+  splitter.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    splitter.setPointerCapture(e.pointerId);
+    document.body.style.userSelect = 'none';
+  });
+  splitter.addEventListener('pointermove', (e) => { if (dragging) apply(fromEvent(e)); });
+  const stop = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.style.userSelect = '';
+    try { splitter.releasePointerCapture(e.pointerId); } catch { /* already released */ }
+    Prefs.set('split', apply(fromEvent(e)));
+  };
+  splitter.addEventListener('pointerup', stop);
+  splitter.addEventListener('pointercancel', stop);
+  splitter.addEventListener('keydown', (e) => {
+    const step = e.key === 'ArrowLeft' ? -2 : e.key === 'ArrowRight' ? 2 : 0;
+    if (!step) return;
+    e.preventDefault();
+    Prefs.set('split', apply(Number(splitter.getAttribute('aria-valuenow')) + step));
+  });
+  splitter.addEventListener('dblclick', () => Prefs.set('split', apply(44)));
+})();
+
+/* ------------------------------------------------------------------ §9 --
+   Application controller
+   ----------------------------------------------------------------------- */
+const App = (() => {
+  const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+  const dom = {
+    parseStatus: $('#parse-status'),
+    normalised: $('#input-normalised'),
+    verifyBox: $('#verify-status'),
+    verifyChip: $('#verify-chip'),
+    verifyDetail: $('#verify-detail'),
+    algSelect: $('#alg-select'),
+    algChip: $('#alg-chip'),
+    algSupport: $('#alg-support'),
+    secretField: $('#secret-field'),
+    secretInput: $('#secret-input'),
+    secretB64: $('#secret-b64'),
+    secretMeter: $('#secret-meter'),
+    keyField: $('#key-field'),
+    keyInput: $('#key-input'),
+    keyLabel: $('#key-label'),
+    keyHint: $('#key-hint'),
+    autoRegen: $('#auto-regen'),
+    syncNotice: $('#sync-notice'),
+    headerError: $('#header-error'),
+    payloadError: $('#payload-error'),
+    headerSize: $('#header-size'),
+    payloadSize: $('#payload-size'),
+    overview: $('#overview-cards'),
+    timeline: $('#timeline'),
+    claims: $('#claims-out'),
+    diag: $('#diag-cards'),
+    warn: $('#warn-out'),
+    countClaims: $('#count-claims'),
+    countWarnings: $('#count-warnings'),
+  };
+
+  const state = {
+    parsed: Jwt.parse(''),
+    headerValue: undefined,
+    payloadValue: undefined,
+    headerError: null,
+    payloadError: null,
+    baseline: { header: '', payload: '' },
+    verify: { state: 'idle', message: 'Decoded content is untrusted until a signature check succeeds.', alg: null, note: '' },
+    keyMode: 'verify',
+    generatedPair: null,
+    autoRegen: false,
+    verifySeq: 0,
+    analysis: null,
+  };
+
+  const editors = {
+    encoded: new CodeEditor($('[data-editor="encoded"]'), { mode: 'jwt', onInput: onEncodedInput }),
+    header: new CodeEditor($('[data-editor="header"]'), { mode: 'json', onInput: () => onDecodedInput('header') }),
+    payload: new CodeEditor($('[data-editor="payload"]'), { mode: 'json', onInput: () => onDecodedInput('payload') }),
+  };
+
+  /* --- current inputs -------------------------------------------------- */
+  const material = () => ({
+    secret: dom.secretInput.value,
+    secretIsB64: dom.secretB64.checked,
+    keyText: dom.keyInput.value,
+    kid: state.headerValue && typeof state.headerValue.kid === 'string' ? state.headerValue.kid : null,
+  });
+
+  const selectedAlg = () => dom.algSelect.value;
+  const tokenAlg = () => Jwt.algOf(state.parsed);
+  const editorAlg = () => (isPlainObject(state.headerValue) && typeof state.headerValue.alg === 'string' ? state.headerValue.alg : null);
+
+  function hasMaterialFor(alg) {
+    const spec = Algs.get(alg);
+    if (!spec) return false;
+    if (spec.kind === 'secret') return dom.secretInput.value.length > 0;
+    if (spec.kind === 'asymmetric') return dom.keyInput.value.trim().length > 0;
+    return false;
+  }
+
+  /* --- input handlers --------------------------------------------------- */
+  function onEncodedInput(raw) {
+    const { token, notes } = Jwt.normalizeInput(raw);
+    if (token !== raw) editors.encoded.setValue(token);
+    if (notes.length) {
+      dom.normalised.textContent = `Input cleaned up — ${notes.join(' ')}`;
+      dom.normalised.hidden = false;
+    } else {
+      dom.normalised.hidden = true;
+    }
+    loadToken(token, { repopulate: true });
+  }
+
+  /** Parse a token string and (optionally) refill the decoded editors. */
+  function loadToken(token, { repopulate = true } = {}) {
+    state.parsed = Jwt.parse(token);
+    if (repopulate) {
+      fillFromSegment('header', state.parsed.header);
+      fillFromSegment('payload', state.parsed.payload);
+      readEditors();
+      syncAlgSelect();
+    }
+    refresh({ verify: true });
+  }
+
+  function fillFromSegment(which, seg) {
+    let text = '';
+    if (seg && seg.json !== undefined) text = Json5.pretty(seg.json);
+    else if (seg && seg.text) text = seg.text;
+    editors[which].setValue(text);
+    state.baseline[which] = text;
+  }
+
+  function onDecodedInput(which) {
+    readEditors();
+    if (which === 'header') syncAlgSelect();
+    if (state.autoRegen && !state.headerError && !state.payloadError) {
+      signAndApply({ silent: true, auto: true });
+    }
+    refresh({ verify: false });
+  }
+
+  /** Re-read both JSON editors into state, updating error affordances. */
+  function readEditors() {
+    for (const which of ['header', 'payload']) {
+      const text = editors[which].value;
+      const errNode = which === 'header' ? dom.headerError : dom.payloadError;
+      if (!text.trim()) {
+        state[`${which}Value`] = undefined;
+        state[`${which}Error`] = null;
+        editors[which].setInvalid(false);
+        errNode.hidden = true;
+        continue;
+      }
+      try {
+        state[`${which}Value`] = JSON.parse(text);
+        state[`${which}Error`] = null;
+        editors[which].setInvalid(false);
+        errNode.hidden = true;
+      } catch (e) {
+        state[`${which}Value`] = undefined;
+        state[`${which}Error`] = e.message;
+        editors[which].setInvalid(true);
+        errNode.textContent = `Invalid JSON — ${e.message}`;
+        errNode.hidden = false;
+      }
+    }
+  }
+
+  /* --- algorithm plumbing ---------------------------------------------- */
+  function syncAlgSelect() {
+    const alg = editorAlg();
+    if (alg && Array.from(dom.algSelect.options).some((o) => o.value === alg)) dom.algSelect.value = alg;
+    updateAlgUi();
+  }
+
+  function updateAlgUi() {
+    const alg = editorAlg() || tokenAlg() || selectedAlg();
+    const spec = Algs.get(alg);
+    dom.algChip.textContent = `alg ${alg || '—'}`;
+    dom.algChip.className = `chip ${alg === 'none' ? 'chip-danger' : spec ? 'chip-info' : 'chip-warn'}`;
+    dom.algChip.title = spec ? spec.label : 'Not a JWS signature algorithm jwtforge can verify.';
+
+    const kind = spec ? spec.kind : 'unknown';
+    dom.secretField.hidden = kind !== 'secret';
+    dom.keyField.hidden = kind !== 'asymmetric';
+    if (kind === 'asymmetric') {
+      dom.keyLabel.textContent = state.keyMode === 'sign'
+        ? 'Private key (PKCS#8, PKCS#1, SEC1 or JWK)'
+        : 'Public key, certificate or JWK';
+      dom.keyHint.textContent = state.keyMode === 'sign'
+        ? 'Used only to sign. Prefer a throw-away key pair over a production private key.'
+        : 'PEM, X.509 certificate, JWK or JWK Set. A private key also works — its public half is derived locally.';
+    }
+    renderSecretMeter();
+
+    dom.algSupport.textContent = 'checking…';
+    dom.algSupport.className = 'chip chip-muted';
+    if (!spec || spec.family === 'none') {
+      dom.algSupport.textContent = alg === 'none' ? 'unsecured' : 'unknown alg';
+      dom.algSupport.className = `chip ${alg === 'none' ? 'chip-danger' : 'chip-warn'}`;
+      return;
+    }
+    Algs.isSupported(alg).then((supported) => {
+      if ((editorAlg() || tokenAlg() || selectedAlg()) !== alg) return;
+      dom.algSupport.textContent = supported ? 'supported' : 'unavailable';
+      dom.algSupport.className = `chip ${supported ? 'chip-ok' : 'chip-danger'}`;
+      dom.algSupport.title = supported
+        ? `${alg} is implemented by this browser's Web Crypto engine.`
+        : `${alg} is not available in this browser. Decoding still works; verification and signing do not.`;
+    });
+  }
+
+  /** Write a new alg into the header editor, preserving the rest of the JSON. */
+  function applyAlgFromSelect() {
+    const alg = selectedAlg();
+    if (state.headerError) { Toast.show('Fix the header JSON before changing the algorithm.', 'danger'); syncAlgSelect(); return; }
+    const base = isPlainObject(state.headerValue) ? { ...state.headerValue } : { typ: 'JWT' };
+    base.alg = alg;
+    const ordered = { alg, ...base };
+    editors.header.setValue(Json5.pretty(ordered));
+    onDecodedInput('header');
+  }
+
+  /* --- synchronisation state -------------------------------------------- */
+  function syncStatus() {
+    if (!state.parsed.token || !state.parsed.ok) return 'none';
+    if (state.headerError || state.payloadError) return 'invalid';
+    const p = state.parsed;
+    if (p.header.json === undefined || p.payload.json === undefined) return 'none';
+    const same = Json5.canonical(p.header.json) === Json5.canonical(state.headerValue)
+      && Json5.canonical(p.payload.json) === Json5.canonical(state.payloadValue);
+    return same ? 'synced' : 'stale';
+  }
+
+  function renderSync() {
+    const status = syncStatus();
+    const node = dom.syncNotice;
+    clear(node);
+    if (status === 'stale') {
+      node.hidden = false;
+      node.append(el('div', { class: 'notice notice-warn' },
+        el('span', {},
+          el('strong', {}, 'Decoded edits are not in the token yet. '),
+          'The signature below still refers to the original bytes.'),
+        el('button', { class: 'btn btn-xs', style: 'margin-left:auto', onclick: () => signAndApply({}) }, 'Sign & apply')));
+    } else if (status === 'invalid') {
+      node.hidden = false;
+      node.append(el('div', { class: 'notice notice-danger' },
+        el('span', {}, el('strong', {}, 'The decoded JSON is invalid. '), 'Fix it before regenerating the token.')));
+    } else {
+      node.hidden = true;
+    }
+  }
+
+  /* --- verification ------------------------------------------------------ */
+  const VERIFY_UI = {
+    idle:          { chip: 'chip-muted',  label: 'Not verified' },
+    checking:      { chip: 'chip-info',   label: 'Checking…' },
+    verified:      { chip: 'chip-ok',     label: 'Signature verified' },
+    invalid:       { chip: 'chip-danger', label: 'Invalid signature' },
+    'missing-key': { chip: 'chip-warn',   label: 'Key required' },
+    unsupported:   { chip: 'chip-warn',   label: 'Unsupported algorithm' },
+    error:         { chip: 'chip-warn',   label: 'Cannot verify' },
+  };
+
+  function setVerify(next, message, extra = {}) {
+    state.verify = { state: next, message, alg: extra.alg || null, note: extra.note || '' };
+    renderVerify();
+  }
+
+  function renderVerify() {
+    const ui = VERIFY_UI[state.verify.state] || VERIFY_UI.idle;
+    dom.verifyBox.dataset.state = state.verify.state;
+    dom.verifyChip.className = `chip ${ui.chip}`;
+    clear(dom.verifyChip);
+    dom.verifyChip.append(el('span', { class: 'dot' }), document.createTextNode(ui.label));
+    dom.verifyDetail.textContent = state.verify.message;
+  }
+
+  let verifyTimer = null;
+  function scheduleVerify() {
+    clearTimeout(verifyTimer);
+    verifyTimer = setTimeout(() => runVerify({ manual: false }), 220);
+  }
+
+  /**
+   * Verify the *token as it stands*, using the algorithm declared in its own
+   * header. Decoding never influences the outcome.
+   */
+  async function runVerify({ manual = false } = {}) {
+    const seq = ++state.verifySeq;
+    const parsed = state.parsed;
+    const settle = (...args) => { if (seq === state.verifySeq) { setVerify(...args); render(); } };
+
+    if (!parsed.token) return settle('idle', 'Decoded content is untrusted until a signature check succeeds.');
+    if (parsed.structuralError || !parsed.ok) return settle('error', 'The token could not be parsed, so there is nothing to verify.');
+
+    const alg = tokenAlg();
+    if (!alg) return settle('unsupported', 'The header declares no usable "alg", so no signature check is defined.');
+    if (alg === 'none') {
+      return settle('unsupported', 'This token is unsecured (alg "none"). There is no signature to check — never treat it as authentic.', { alg });
+    }
+    if (!Algs.get(alg)) {
+      return settle('unsupported', `"${alg}" is not a JWS signature algorithm jwtforge supports. ${Algs.KNOWN_UNSUPPORTED[alg] || ''}`.trim(), { alg });
+    }
+    if (!hasMaterialFor(alg)) {
+      const spec = Algs.get(alg);
+      return settle('missing-key', spec.kind === 'secret'
+        ? `Provide the shared secret used for ${alg} to check this signature.`
+        : `Provide the public key, certificate or JWK matching this ${alg} token.`, { alg });
+    }
+
+    if (seq === state.verifySeq) { setVerify('checking', `Checking the ${alg} signature…`, { alg }); }
+    try {
+      const { key, info } = await CryptoOps.resolveKey(alg, material(), 'verify');
+      const result = await CryptoOps.verify(alg, key, parsed.signingInput, parsed.signature.bytes || new Uint8Array(0));
+      const detail = describeKeyInfo(info);
+      if (result.valid) {
+        settle('verified', `Valid ${alg} signature${detail ? ` (${detail})` : ''}. Claim checks such as exp, nbf, iss and aud are still your application's job.${result.note ? ` ${result.note}` : ''}`,
+          { alg, note: result.note });
+      } else {
+        settle('invalid', `The ${alg} signature does not match this key${detail ? ` (${detail})` : ''}. The token was signed with something else, or its contents changed after signing.${result.note ? ` ${result.note}` : ''}`, { alg });
+      }
+    } catch (e) {
+      if (e instanceof KeyError) {
+        const map = { 'missing-key': 'missing-key', unsupported: 'unsupported', confusion: 'error', 'bad-key': 'error' };
+        settle(map[e.code] || 'error', `${e.message}${e.hint ? ` ${e.hint}` : ''}`, { alg });
+      } else {
+        settle('error', `Verification failed: ${e && e.message ? e.message : e}`, { alg });
+      }
+      if (manual) Toast.show('Could not verify — see the signature panel.', 'danger');
+    }
+  }
+
+  function describeKeyInfo(info) {
+    if (!info) return '';
+    if (info.source === 'secret') return `${info.bytes}-byte shared secret`;
+    const bits = [];
+    if (info.type === 'RSA') bits.push(info.bits ? `RSA ${info.bits}-bit` : 'RSA');
+    else if (info.type === 'EC') bits.push(`EC ${info.curve || ''}`.trim());
+    if (info.source === 'PEM' && info.label) bits.push(info.label.toLowerCase());
+    if (info.source === 'JWK') bits.push('JWK');
+    if (info.derivedPublic) bits.push('public half derived from the private key');
+    if (info.kidMismatch) bits.push('no kid match — first usable key used');
+    return bits.join(', ');
+  }
+
+  /* --- signing ----------------------------------------------------------- */
+  async function signAndApply({ silent = false, auto = false } = {}) {
+    if (state.headerError || state.payloadError) {
+      if (!silent) Toast.show('Fix the invalid JSON before signing.', 'danger');
+      return false;
+    }
+    if (!isPlainObject(state.headerValue)) {
+      if (!silent) Toast.show('The header must be a JSON object containing "alg".', 'danger');
+      return false;
+    }
+    if (state.payloadValue === undefined) {
+      if (!silent) Toast.show('The payload is empty — add JSON before signing.', 'danger');
+      return false;
+    }
+    const alg = editorAlg();
+    if (!alg) {
+      if (!silent) Toast.show('Add an "alg" value to the header first.', 'danger');
+      return false;
+    }
+
+    const signingInput = Jwt.signingInputFrom(state.headerValue, state.payloadValue);
+
+    if (alg === 'none') {
+      applySignedToken(`${signingInput}.`);
+      if (!auto) Toast.show('Unsecured token generated (alg "none") — it carries no signature.', 'danger', 4200);
+      return true;
+    }
+    if (!Algs.get(alg)) {
+      if (!silent) Toast.show(`Cannot sign with "${alg}" — unsupported algorithm.`, 'danger');
+      return false;
+    }
+    try {
+      const { key } = await CryptoOps.resolveKey(alg, material(), 'sign');
+      const sig = await CryptoOps.sign(alg, key, signingInput);
+      applySignedToken(`${signingInput}.${Codec.bytesToB64u(sig)}`);
+      if (!auto) Toast.show(`Token signed with ${alg}.`, 'ok');
+      return true;
+    } catch (e) {
+      const msg = e instanceof KeyError ? `${e.message}${e.hint ? ` ${e.hint}` : ''}` : (e && e.message ? e.message : String(e));
+      setVerify(e instanceof KeyError && e.code === 'missing-key' ? 'missing-key' : 'error', msg, { alg });
+      if (!auto) Toast.show('Signing failed — see the signature panel.', 'danger');
+      render();
+      return false;
+    }
+  }
+
+  /** Install a freshly produced token without disturbing the decoded editors. */
+  function applySignedToken(token) {
+    editors.encoded.setValue(token);
+    dom.normalised.hidden = true;
+    state.parsed = Jwt.parse(token);
+    state.baseline.header = editors.header.value;
+    state.baseline.payload = editors.payload.value;
+    refresh({ verify: true });
+  }
+
+  /* --- render ------------------------------------------------------------ */
+  function refresh({ verify = false } = {}) {
+    render();
+    if (verify) scheduleVerify();
+  }
+
+  function render() {
+    const analysis = Analysis.analyze({
+      parsed: state.parsed,
+      headerValue: state.headerValue,
+      payloadValue: state.payloadValue,
+      headerText: editors.header.value,
+      payloadText: editors.payload.value,
+      keyState: { secret: dom.secretInput.value, keyText: dom.keyInput.value },
+      verify: state.verify,
+      now: Time.nowSeconds(),
+    });
+    state.analysis = analysis;
+
+    renderParseStatus();
+    renderSizes();
+    renderSync();
+    renderSecretMeter();
+    Render.overview(dom.overview, dom.timeline, analysis, state);
+    Render.claims(dom.claims, analysis);
+    Render.diagnostics(dom.diag, analysis);
+    Render.findings(dom.warn, analysis);
+    dom.countClaims.textContent = String(analysis.payloadClaims.length + analysis.headerClaims.length);
+    const dangers = analysis.findings.filter((f) => f.level === 'danger').length;
+    const warns = analysis.findings.filter((f) => f.level === 'warn').length;
+    dom.countWarnings.textContent = String(analysis.findings.filter((f) => f.level !== 'ok').length);
+    dom.countWarnings.dataset.tone = dangers ? 'danger' : warns ? 'warn' : 'none';
+  }
+
+  function renderParseStatus() {
+    const p = state.parsed;
+    const node = dom.parseStatus;
+    clear(node);
+    let chipClass = 'chip-muted';
+    let label = 'Waiting for input';
+    let detail = 'Paste a token to decode it. Decoding never proves authenticity.';
+
+    if (p.token) {
+      if (p.structuralError) { chipClass = 'chip-danger'; label = 'Malformed token'; detail = p.structuralError; }
+      else if (!p.ok) {
+        chipClass = 'chip-danger'; label = 'Undecodable segment';
+        detail = [p.header && p.header.decodeError, p.payload && p.payload.decodeError, p.signature.error].filter(Boolean).join(' ');
+      } else if ((p.header && p.header.jsonError) || (p.payload && p.payload.jsonError)) {
+        chipClass = 'chip-warn'; label = 'Decoded, invalid JSON';
+        detail = [p.header.jsonError && `Header: ${p.header.jsonError}`, p.payload.jsonError && `Payload: ${p.payload.jsonError}`].filter(Boolean).join(' · ');
+      } else {
+        chipClass = 'chip-info'; label = 'Decoded';
+        detail = 'Three segments decoded successfully. This says nothing about authenticity — verify the signature below.';
+      }
+    }
+    node.append(
+      el('span', { class: `chip ${chipClass}` }, el('span', { class: 'dot' }), label),
+      el('span', { class: 'status-detail' }, detail));
+  }
+
+  function renderSizes() {
+    const p = state.parsed;
+    const fmt = (seg, i) => (p.ok && seg && seg.bytes ? `${p.parts[i].length} ch · ${seg.bytes.length} B` : '—');
+    dom.headerSize.textContent = fmt(p.header, 0);
+    dom.payloadSize.textContent = fmt(p.payload, 1);
+  }
+
+  function renderSecretMeter() {
+    const alg = editorAlg() || selectedAlg();
+    const spec = Algs.get(alg);
+    if (!spec || spec.kind !== 'secret') return;
+    const secret = dom.secretInput.value;
+    if (!secret) {
+      dom.secretMeter.textContent = 'Secrets are held in memory only — never stored, never sent.';
+      dom.secretMeter.style.color = '';
+      return;
+    }
+    const s = Analysis.secretStrength(secret, alg);
+    const tone = { danger: 'var(--danger)', warn: 'var(--warn)', ok: 'var(--ok)' }[s.level];
+    const verdict = s.common ? 'well-known value — trivially forgeable'
+      : s.level === 'danger' ? 'far too short'
+      : s.bytes < s.need ? `below the ${s.need}-byte minimum for ${alg}`
+      : s.level === 'warn' ? 'low estimated entropy'
+      : 'meets the length guidance for ' + alg;
+    dom.secretMeter.textContent = `${s.bytes} bytes · ~${s.entropy} bits estimated entropy · ${verdict}.`;
+    dom.secretMeter.style.color = tone;
+  }
+
+  return {
+    state, editors, dom, material, loadToken, refresh, render, runVerify, signAndApply,
+    applyAlgFromSelect, syncAlgSelect, updateAlgUi, readEditors, selectedAlg, editorAlg, tokenAlg,
+    fillFromSegment, setVerify,
+  };
+})();
+
+/* --- renderers ---------------------------------------------------------- */
+const Render = (() => {
+  const stat = (label, value, sub) =>
+    el('dl', { class: 'stat' },
+      el('dt', {}, label),
+      el('dd', {}, value, sub ? el('span', { class: 'sub' }, sub) : null));
+
+  const chipFor = (tone, label) => el('span', { class: `chip chip-${tone}` }, el('span', { class: 'dot' }), label);
+
+  const show = (value) => {
+    if (value === undefined) return '—';
+    if (typeof value === 'string') return value;
+    return JSON.stringify(value);
+  };
+
+  const VERIFY_TONE = {
+    verified: ['ok', 'Verified'], invalid: ['danger', 'Invalid signature'],
+    'missing-key': ['warn', 'Key required'], unsupported: ['warn', 'Unsupported alg'],
+    error: ['warn', 'Cannot verify'], checking: ['info', 'Checking…'], idle: ['muted', 'Not verified'],
+  };
+
+  function overview(cardsNode, timelineNode, analysis, state) {
+    clear(cardsNode);
+    const p = state.payloadValue;
+    const has = p !== null && typeof p === 'object' && !Array.isArray(p);
+    const t = analysis.time;
+
+    cardsNode.append(stat('Token state', chipFor(t.tone, t.label), t.detail || undefined));
+
+    const [tone, label] = VERIFY_TONE[state.verify.state] || VERIFY_TONE.idle;
+    cardsNode.append(stat('Signature', chipFor(tone, label),
+      state.verify.state === 'verified' ? 'cryptographically checked' : 'decoding alone proves nothing'));
+
+    const alg = state.headerValue && typeof state.headerValue.alg === 'string' ? state.headerValue.alg : null;
+    const spec = Algs.get(alg);
+    cardsNode.append(stat('Algorithm', alg || '—', spec ? spec.label : (alg ? 'unrecognised algorithm' : 'no alg in header')));
+
+    if (has) {
+      cardsNode.append(stat('Issuer (iss)', show(p.iss), p.iss === undefined ? 'claim not present' : 'who minted the token'));
+      const aud = p.aud;
+      cardsNode.append(stat('Audience (aud)', Array.isArray(aud) ? aud.join(', ') : show(aud),
+        aud === undefined ? 'claim not present' : Array.isArray(aud) ? `${aud.length} entries` : 'intended recipient'));
+      cardsNode.append(stat('Subject (sub)', show(p.sub), p.sub === undefined ? 'claim not present' : 'the principal'));
+      cardsNode.append(stat('JWT ID (jti)', show(p.jti), p.jti === undefined ? 'claim not present' : 'replay/revocation identifier'));
+
+      for (const [claim, title] of [['iat', 'Issued at (iat)'], ['nbf', 'Not before (nbf)'], ['exp', 'Expires (exp)']]) {
+        const v = t.values[claim];
+        if (v === null) {
+          cardsNode.append(stat(title, p[claim] === undefined ? '—' : show(p[claim]), p[claim] === undefined ? 'claim not present' : 'not a valid NumericDate'));
+        } else {
+          const abs = Time.absolute(v);
+          cardsNode.append(stat(title, abs.local, `${abs.iso} · ${Time.relative(v - analysis.now)}`));
+        }
+      }
+    }
+    timeline(timelineNode, analysis);
+  }
+
+  function timeline(node, analysis) {
+    clear(node);
+    const t = analysis.time;
+    const { iat, nbf, exp } = t.values;
+    const now = analysis.now;
+    if (iat === null && nbf === null && exp === null) {
+      node.append(el('p', { class: 'hint' }, 'This payload has no iat, nbf or exp claim, so there is no lifetime to plot. A token without exp stays valid until the issuer revokes it some other way.'));
+      return;
+    }
+    const points = [['iat', iat], ['nbf', nbf], ['exp', exp], ['now', now]].filter(([, v]) => v !== null);
+    const values = points.map(([, v]) => v);
+    let min = Math.min(...values);
+    let max = Math.max(...values);
+    if (max === min) { min -= 60; max += 60; }
+    const pad = (max - min) * 0.12;
+    const lo = min - pad;
+    const hi = max + pad;
+    const pos = (v) => ((v - lo) / (hi - lo)) * 100;
+
+    const track = el('div', { class: 'tl-track' });
+    const start = nbf !== null ? nbf : (iat !== null ? iat : min);
+    const end = exp !== null ? exp : max;
+    if (end > start) {
+      const cls = t.state === 'expired' ? 'expired' : t.state === 'pending' ? 'pending' : '';
+      track.append(el('div', { class: `tl-fill ${cls}`, style: `left:${pos(start)}%;width:${Math.max(0, pos(end) - pos(start))}%` }));
+    }
+
+    const LABELS = { iat: 'issued', nbf: 'not before', exp: 'expires', now: 'now' };
+    const shortTime = (v) => new Date(v * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    const sorted = points.map(([k, v]) => ({ k, v, x: pos(v) })).sort((a, b) => a.x - b.x);
+    let level = 0;
+    sorted.forEach((m, i) => {
+      /* stack captions that would otherwise collide horizontally */
+      level = i > 0 && m.x - sorted[i - 1].x < 18 ? Math.min(level + 1, 3) : 0;
+      const abs = Time.absolute(m.v);
+      track.append(el('div', { class: 'tl-mark', dataset: { k: m.k }, style: `left:${m.x}%` },
+        el('span', { class: 'cap', style: `--lvl:${level}`, title: `${LABELS[m.k]} — ${abs.iso}` },
+          el('b', {}, LABELS[m.k]), shortTime(m.v)),
+        el('span', { class: 'pin', title: `${LABELS[m.k]} — ${abs.iso}` })));
+    });
+
+    node.append(track);
+    node.append(el('div', { class: 'tl-legend' },
+      el('span', {}, el('i', { style: 'background:var(--accent)' }), 'issued (iat)'),
+      el('span', {}, el('i', { style: 'background:var(--warn)' }), 'not before (nbf)'),
+      el('span', {}, el('i', { style: 'background:var(--ok)' }), 'now'),
+      el('span', {}, el('i', { style: 'background:var(--danger)' }), 'expires (exp)'),
+      el('span', {}, `state: ${t.label}${t.detail ? ` — ${t.detail}` : ''}`)));
+  }
+
+  function claimTable(rows) {
+    const body = el('tbody', {});
+    for (const r of rows) {
+      const interpreted = r.interpreted && r.interpreted.text
+        ? el('span', { style: r.interpreted.tone === 'danger' ? 'color:var(--danger)' : r.interpreted.tone === 'warn' ? 'color:var(--warn)' : '' }, r.interpreted.text)
+        : el('span', { class: 'hint' }, '—');
+      body.append(el('tr', {},
+        el('td', { class: 'claim-name' }, r.name,
+          el('div', { class: 'desc', style: 'font-family:var(--sans);font-weight:400;color:var(--text-muted)' },
+            r.desc, r.spec ? ` (${r.spec})` : '')),
+        el('td', {}, el('span', { class: 'chip chip-muted' }, r.type)),
+        el('td', { class: 'claim-val mono' }, r.raw),
+        el('td', {}, interpreted)));
+    }
+    return el('div', { class: 'tbl-wrap' },
+      el('table', { class: 'tbl' },
+        el('thead', {}, el('tr', {},
+          el('th', {}, 'Claim'), el('th', {}, 'Type'), el('th', {}, 'Raw value'), el('th', {}, 'Interpretation'))),
+        body));
+  }
+
+  function claims(node, analysis) {
+    clear(node);
+    const sections = [
+      ['JOSE header parameters', analysis.headerClaims, 'Describe how the token is protected. They are not claims about the subject.'],
+      ['Registered claims (RFC 7519)', analysis.payloadClaims.filter((r) => r.kind === 'registered'), 'Defined by the JWT specification with agreed meanings.'],
+      ['Widely used claims', analysis.payloadClaims.filter((r) => r.kind === 'common'), 'Not in RFC 7519, but standardised elsewhere (OpenID Connect, OAuth 2.0).'],
+      ['Private claims', analysis.payloadClaims.filter((r) => r.kind === 'custom'), 'Application-specific — their meaning comes from the issuer, not from a standard.'],
+    ];
+    let any = false;
+    for (const [title, rows, blurb] of sections) {
+      if (!rows.length) continue;
+      any = true;
+      node.append(el('div', { class: 'section-label' }, `${title} · ${rows.length}`));
+      node.append(el('p', { class: 'hint', style: 'margin-bottom:8px' }, blurb));
+      node.append(claimTable(rows));
+    }
+    if (!any) node.append(el('p', { class: 'hint' }, 'No claims to show yet — paste or generate a token.'));
+  }
+
+  function diagnostics(node, analysis) {
+    clear(node);
+    if (!analysis.diagnostics.length) {
+      node.append(el('p', { class: 'hint' }, 'Diagnostics appear once a token is loaded.'));
+      return;
+    }
+    for (const card of analysis.diagnostics) node.append(stat(card.label, card.value, card.sub));
+  }
+
+  function findings(node, analysis) {
+    clear(node);
+    if (!analysis.findings.length) {
+      node.append(el('div', { class: 'notice notice-info' },
+        el('span', {}, 'Findings appear here once a token is loaded. jwtforge checks structure, algorithm choice, timing claims, payload contents and key hygiene.')));
+      return;
+    }
+    const LEVEL = { danger: 'critical', warn: 'warning', info: 'note', ok: 'good' };
+    for (const f of analysis.findings) {
+      node.append(el('div', { class: 'warn-item', dataset: { lvl: f.level } },
+        el('span', { class: 'lvl' }, LEVEL[f.level]),
+        el('div', {}, el('h4', {}, f.title), el('p', {}, f.detail))));
+    }
+  }
+
+  return { overview, timeline, claims, diagnostics, findings, stat, chipFor };
+})();
+
+/* --- token comparison ---------------------------------------------------- */
+const Compare = (() => {
+  const dlg = $('#dlg-compare');
+  const outNode = $('#cmp-out');
+  const inputA = $('#cmp-a');
+  const inputB = $('#cmp-b');
+
+  const decode = (raw) => {
+    const { token } = Jwt.normalizeInput(raw);
+    if (!token) return { empty: true, token: '' };
+    const parsed = Jwt.parse(token);
+    return { empty: false, token, parsed };
+  };
+
+  const valueOf = (seg) => (seg && seg.json !== undefined ? seg.json : undefined);
+
+  function diffRows(a, b) {
+    const objA = a && typeof a === 'object' && !Array.isArray(a) ? a : {};
+    const objB = b && typeof b === 'object' && !Array.isArray(b) ? b : {};
+    const keys = Array.from(new Set([...Object.keys(objA), ...Object.keys(objB)])).sort();
+    return keys.map((k) => {
+      const inA = Object.prototype.hasOwnProperty.call(objA, k);
+      const inB = Object.prototype.hasOwnProperty.call(objB, k);
+      const sa = inA ? JSON.stringify(objA[k]) : '';
+      const sb = inB ? JSON.stringify(objB[k]) : '';
+      const status = !inA ? 'add' : !inB ? 'remove' : sa === sb ? 'same' : 'change';
+      return { key: k, a: sa, b: sb, status };
+    });
+  }
+
+  const STATUS_TEXT = { same: 'identical', add: 'only in B', remove: 'only in A', change: 'different' };
+
+  function table(title, rows, { onlyDiff = false } = {}) {
+    const shown = onlyDiff ? rows.filter((r) => r.status !== 'same') : rows;
+    const body = el('tbody', {});
+    for (const r of shown) {
+      body.append(el('tr', { class: r.status === 'same' ? '' : `d-${r.status}` },
+        el('td', { class: 'claim-name' }, r.key),
+        el('td', { class: 'mono claim-val' }, r.a || '—'),
+        el('td', { class: 'mono claim-val' }, r.b || '—'),
+        el('td', {}, STATUS_TEXT[r.status])));
+    }
+    if (!shown.length) body.append(el('tr', {}, el('td', { colspan: '4', class: 'hint' }, 'No differences.')));
+    return el('div', {},
+      el('div', { class: 'section-label' }, `${title} · ${rows.filter((r) => r.status !== 'same').length} difference(s)`),
+      el('div', { class: 'tbl-wrap' },
+        el('table', { class: 'tbl' },
+          el('thead', {}, el('tr', {}, el('th', {}, 'Key'), el('th', {}, 'Token A'), el('th', {}, 'Token B'), el('th', {}, 'Status'))),
+          body)));
+  }
+
+  function summaryRow(label, a, b) {
+    const same = a === b;
+    return el('tr', { class: same ? '' : 'd-change' },
+      el('td', { class: 'claim-name' }, label),
+      el('td', { class: 'mono' }, a),
+      el('td', { class: 'mono' }, b),
+      el('td', {}, same ? 'identical' : 'different'));
+  }
+
+  function stateOf(parsed, now) {
+    const payload = parsed && parsed.payload ? parsed.payload.json : undefined;
+    const t = Analysis.temporal(payload, now);
+    return t.label;
+  }
+
+  function render() {
+    clear(outNode);
+    const a = decode(inputA.value);
+    const b = decode(inputB.value);
+    if (a.empty || b.empty) {
+      outNode.append(el('p', { class: 'hint' }, 'Paste a token into both boxes to see a structural diff of the header, payload and signature.'));
+      return;
+    }
+    for (const [name, side] of [['A', a], ['B', b]]) {
+      if (side.parsed.structuralError) {
+        outNode.append(el('div', { class: 'notice notice-danger' }, el('span', {}, el('strong', {}, `Token ${name}: `), side.parsed.structuralError)));
+      }
+    }
+    const now = Time.nowSeconds();
+    const ha = valueOf(a.parsed.header), hb = valueOf(b.parsed.header);
+    const pa = valueOf(a.parsed.payload), pb = valueOf(b.parsed.payload);
+    const algA = ha && typeof ha.alg === 'string' ? ha.alg : '—';
+    const algB = hb && typeof hb.alg === 'string' ? hb.alg : '—';
+    const expText = (p) => (p && typeof p.exp === 'number' ? `${Time.absolute(p.exp).iso} (${Time.relative(p.exp - now)})` : '—');
+
+    const summary = el('tbody', {},
+      summaryRow('Signing algorithm', algA, algB),
+      summaryRow('Type (typ)', ha && ha.typ !== undefined ? String(ha.typ) : '—', hb && hb.typ !== undefined ? String(hb.typ) : '—'),
+      summaryRow('Key ID (kid)', ha && ha.kid !== undefined ? String(ha.kid) : '—', hb && hb.kid !== undefined ? String(hb.kid) : '—'),
+      summaryRow('Expiry (exp)', expText(pa), expText(pb)),
+      summaryRow('Lifetime state', stateOf(a.parsed, now), stateOf(b.parsed, now)),
+      summaryRow('Signature', a.parsed.signature.raw ? `${a.parsed.signature.raw.slice(0, 16)}… (${a.parsed.signature.raw.length} ch)` : 'empty',
+        b.parsed.signature.raw ? `${b.parsed.signature.raw.slice(0, 16)}… (${b.parsed.signature.raw.length} ch)` : 'empty'),
+      el('tr', { class: a.token === b.token ? '' : 'd-change' },
+        el('td', { class: 'claim-name' }, 'Token length'),
+        el('td', { class: 'mono' }, `${a.token.length} ch`),
+        el('td', { class: 'mono' }, `${b.token.length} ch`),
+        el('td', {}, a.token === b.token ? 'identical tokens' : 'different')));
+
+    outNode.append(
+      el('div', { class: 'section-label' }, 'Summary'),
+      el('div', { class: 'tbl-wrap' },
+        el('table', { class: 'tbl' },
+          el('thead', {}, el('tr', {}, el('th', {}, 'Property'), el('th', {}, 'Token A'), el('th', {}, 'Token B'), el('th', {}, 'Status'))),
+          summary)),
+      table('Header parameters', diffRows(ha, hb)),
+      table('Payload claims', diffRows(pa, pb)));
+  }
+
+  inputA.addEventListener('input', render);
+  inputB.addEventListener('input', render);
+  $('#cmp-load-a').addEventListener('click', () => { inputA.value = App.editors.encoded.value; render(); });
+  $('#cmp-swap').addEventListener('click', () => { const t = inputA.value; inputA.value = inputB.value; inputB.value = t; render(); });
+
+  function open() {
+    if (!inputA.value) inputA.value = App.editors.encoded.value;
+    render();
+    Dialogs.open(dlg);
+  }
+  return { open, render };
+})();
+
+/* --- report export (never includes keys or secrets) ---------------------- */
+function exportReport() {
+  const { state, editors } = App;
+  if (!state.parsed.token) { Toast.show('Load a token before exporting a report.', 'info'); return; }
+  const a = state.analysis;
+  const report = {
+    tool: 'jwtforge',
+    generatedAt: new Date().toISOString(),
+    note: 'Generated locally in the browser. Secrets and key material are deliberately excluded.',
+    secretsIncluded: false,
+    token: state.parsed.token,
+    segments: {
+      header: state.parsed.parts[0] || null,
+      payload: state.parsed.parts[1] || null,
+      signature: state.parsed.parts[2] || null,
+    },
+    header: state.headerValue !== undefined ? state.headerValue : null,
+    payload: state.payloadValue !== undefined ? state.payloadValue : null,
+    decodeErrors: {
+      structural: state.parsed.structuralError || null,
+      header: (state.parsed.header && (state.parsed.header.decodeError || state.parsed.header.jsonError)) || null,
+      payload: (state.parsed.payload && (state.parsed.payload.decodeError || state.parsed.payload.jsonError)) || null,
+    },
+    verification: {
+      state: state.verify.state,
+      algorithm: state.verify.alg || Jwt.algOf(state.parsed),
+      message: state.verify.message,
+      trusted: state.verify.state === 'verified',
+    },
+    lifetime: a ? { state: a.time.state, label: a.time.label, iat: a.time.values.iat, nbf: a.time.values.nbf, exp: a.time.values.exp, checkedAt: a.now } : null,
+    diagnostics: a ? a.diagnostics.map((d) => ({ label: d.label, value: String(d.value), detail: d.sub || null })) : [],
+    findings: a ? a.findings : [],
+  };
+  downloadFile(`jwtforge-report-${new Date().toISOString().replace(/[:.]/g, '-')}.json`, JSON.stringify(report, null, 2));
+  Toast.show('Report downloaded — no secrets or keys were included.', 'ok');
+}
+
+/* --- demonstration token -------------------------------------------------- */
+const Demo = (() => {
+  const SECRET = 'jwtforge-demo-secret-2f8a1c9b-not-for-production';
+  let noteNode = null;
+
+  function banner(show) {
+    if (!noteNode) {
+      noteNode = el('div', { class: 'notice notice-info', id: 'demo-note' },
+        el('span', {},
+          el('strong', {}, 'Demonstration values. '),
+          'This token was signed a moment ago inside your browser with the demo secret shown below. Both are illustrative only — never reuse them anywhere.'));
+      App.dom.parseStatus.parentNode.insertBefore(noteNode, App.dom.parseStatus);
+    }
+    noteNode.hidden = !show;
+  }
+
+  async function load() {
+    const now = Time.nowSeconds();
+    const header = { alg: 'HS256', typ: 'JWT', kid: 'jwtforge-demo-key' };
+    const payload = {
+      iss: 'https://demo.jwtforge.invalid',
+      sub: 'user-8f14e45fceea167a',
+      aud: 'jwtforge-demo-api',
+      iat: now - 300,
+      nbf: now - 300,
+      exp: now + 3600,
+      jti: `demo-${Codec.bytesToB64u(crypto.getRandomValues(new Uint8Array(9)))}`,
+      name: 'Ada Lovelace',
+      role: 'engineer',
+      scope: 'profile tokens:read',
+      demo: true,
+    };
+    App.dom.algSelect.value = 'HS256';
+    App.dom.secretInput.value = SECRET;
+    App.dom.secretB64.checked = false;
+    App.dom.keyInput.value = '';
+
+    const signingInput = Jwt.signingInputFrom(header, payload);
+    try {
+      const { key } = await CryptoOps.resolveKey('HS256', { secret: SECRET }, 'sign');
+      const sig = await CryptoOps.sign('HS256', key, signingInput);
+      App.editors.encoded.setValue(`${signingInput}.${Codec.bytesToB64u(sig)}`);
+    } catch {
+      App.editors.encoded.setValue(`${signingInput}.`);
+      Toast.show('This browser could not sign the demo token; showing it unsigned.', 'danger');
+    }
+    App.dom.normalised.hidden = true;
+    banner(true);
+    App.loadToken(App.editors.encoded.value, { repopulate: true });
+    Toast.show('Demo token generated locally and signed with the demo secret.', 'ok');
+  }
+
+  return { load, banner, SECRET };
+})();
+
+/* --- keyboard shortcuts --------------------------------------------------- */
+const SHORTCUTS = [
+  { keys: ['Alt', 'D'], code: 'KeyD', label: 'Load the demonstration token', run: () => Demo.load() },
+  { keys: ['Alt', 'V'], code: 'KeyV', label: 'Verify the signature now', run: () => App.runVerify({ manual: true }) },
+  { keys: ['Alt', 'S'], code: 'KeyS', label: 'Sign and regenerate from the editors', run: () => App.signAndApply({}) },
+  { keys: ['Alt', 'F'], code: 'KeyF', label: 'Pretty-print both JSON editors', run: () => formatBoth() },
+  { keys: ['Alt', 'C'], code: 'KeyC', label: 'Compare two tokens', run: () => Compare.open() },
+  { keys: ['Alt', 'X'], code: 'KeyX', label: 'Clear token, keys and editors', run: () => clearAll() },
+  { keys: ['Alt', 'T'], code: 'KeyT', label: 'Cycle theme (light → dark → system)', run: () => Theme.cycle() },
+  { keys: ['Alt', '/'], code: 'Slash', label: 'Open this shortcut list', run: () => Dialogs.open($('#dlg-shortcuts')) },
+  { keys: ['Ctrl/⌘', 'Enter'], label: 'Verify the signature (from any field)' },
+  { keys: ['Shift', '?'], label: 'Open this shortcut list (outside a text field)' },
+  { keys: ['Esc'], label: 'Close the open dialog' },
+];
+
+function formatBoth() {
+  let changed = 0;
+  for (const which of ['header', 'payload']) {
+    const ed = App.editors[which];
+    if (!ed.value.trim()) continue;
+    try { ed.setValue(Json5.pretty(JSON.parse(ed.value)), { keepCaret: true }); changed++; }
+    catch { /* leave invalid JSON untouched */ }
+  }
+  App.readEditors();
+  App.refresh({ verify: false });
+  Toast.show(changed ? 'JSON formatted.' : 'Nothing valid to format.', changed ? 'ok' : 'info', 1600);
+}
+
+function clearAll() {
+  App.editors.encoded.setValue('');
+  App.editors.header.setValue('');
+  App.editors.payload.setValue('');
+  App.dom.secretInput.value = '';
+  App.dom.keyInput.value = '';
+  App.dom.normalised.hidden = true;
+  Demo.banner(false);
+  App.readEditors();
+  App.setVerify('idle', 'Decoded content is untrusted until a signature check succeeds.');
+  App.loadToken('', { repopulate: true });
+  Toast.show('Cleared. Secrets and keys were only ever held in memory.', 'ok');
+  App.editors.encoded.focus();
+}
+
+/* --- wiring ---------------------------------------------------------------- */
+(function wire() {
+  const dom = App.dom;
+
+  /* copy buttons */
+  const copySources = {
+    token: () => [App.editors.encoded.value, 'Token'],
+    'header-seg': () => [App.state.parsed.parts[0] || '', 'Encoded header'],
+    'payload-seg': () => [App.state.parsed.parts[1] || '', 'Encoded payload'],
+    'signature-seg': () => [App.state.parsed.parts[2] || '', 'Signature'],
+  };
+  $$('[data-copy]').forEach((btn) => btn.addEventListener('click', () => {
+    const [text, label] = copySources[btn.dataset.copy]();
+    copyText(text, label);
+  }));
+
+  /* JSON utilities */
+  $$('[data-json]').forEach((btn) => btn.addEventListener('click', () => {
+    const which = btn.dataset.target;
+    const ed = App.editors[which];
+    const action = btn.dataset.json;
+    if (action === 'copy') { copyText(ed.value, `${which[0].toUpperCase()}${which.slice(1)} JSON`); return; }
+    if (action === 'reset') {
+      ed.setValue(App.state.baseline[which]);
+      App.readEditors(); App.syncAlgSelect(); App.refresh({ verify: false });
+      Toast.show(`${which} restored to the decoded token.`, 'ok', 1800);
+      return;
+    }
+    let value;
+    try { value = JSON.parse(ed.value); }
+    catch (e) { Toast.show(`Cannot ${action} — the ${which} is not valid JSON.`, 'danger'); return; }
+    ed.setValue(action === 'format' ? Json5.pretty(value) : Json5.minify(value));
+    App.readEditors();
+    if (App.state.autoRegen) App.signAndApply({ silent: true, auto: true });
+    App.refresh({ verify: false });
+  }));
+
+  /* algorithm + key material */
+  dom.algSelect.addEventListener('change', () => App.applyAlgFromSelect());
+
+  const keyInputsChanged = () => { App.refresh({ verify: true }); };
+  dom.secretInput.addEventListener('input', keyInputsChanged);
+  dom.secretB64.addEventListener('change', keyInputsChanged);
+  dom.keyInput.addEventListener('input', keyInputsChanged);
+
+  $('#btn-secret-toggle').addEventListener('click', (e) => {
+    const shown = dom.secretInput.type === 'text';
+    dom.secretInput.type = shown ? 'password' : 'text';
+    e.currentTarget.textContent = shown ? 'Show' : 'Hide';
+    e.currentTarget.setAttribute('aria-pressed', String(!shown));
+  });
+  $('#btn-key-toggle').addEventListener('click', (e) => {
+    const masked = dom.keyInput.classList.toggle('masked');
+    e.currentTarget.textContent = masked ? 'Show' : 'Hide';
+    e.currentTarget.setAttribute('aria-pressed', String(!masked));
+  });
+
+  $$('#key-mode [data-keymode]').forEach((btn) => btn.addEventListener('click', () => {
+    const mode = btn.dataset.keymode;
+    App.state.keyMode = mode;
+    $$('#key-mode [data-keymode]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    /* If the box holds one half of a generated test pair, offer the other half. */
+    const pair = App.state.generatedPair;
+    if (pair) {
+      const current = dom.keyInput.value.trim();
+      const want = mode === 'sign' ? pair.privatePem : pair.publicPem;
+      const other = mode === 'sign' ? pair.publicPem : pair.privatePem;
+      if (current === other.trim()) {
+        dom.keyInput.value = want;
+        Toast.show(`Switched to the ${mode === 'sign' ? 'private' : 'public'} half of the generated test pair.`, 'ok', 2600);
+        App.refresh({ verify: true });
+      }
+    }
+    App.updateAlgUi();
+  }));
+
+  $('#btn-genkey').addEventListener('click', async (e) => {
+    const alg = App.editorAlg() || App.selectedAlg();
+    const spec = Algs.get(alg);
+    if (!spec || spec.kind !== 'asymmetric') { Toast.show('Key pairs apply to RS*, PS* and ES* algorithms.', 'info'); return; }
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    const previous = btn.textContent;
+    btn.textContent = 'Generating…';
+    try {
+      const pair = await CryptoOps.generateKeyPair(alg);
+      App.state.generatedPair = pair;
+      dom.keyInput.value = App.state.keyMode === 'sign' ? pair.privatePem : pair.publicPem;
+      Toast.show(`Throw-away ${alg} key pair generated in this tab — held in memory only. Switching between “private” and “public” swaps the halves for you.`, 'ok', 5200);
+      App.refresh({ verify: true });
+    } catch (err) {
+      Toast.show(`Key generation failed: ${err && err.message ? err.message : err}`, 'danger');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = previous;
+    }
+  });
+
+  /* actions */
+  $('#btn-verify').addEventListener('click', () => App.runVerify({ manual: true }));
+  $('#btn-sign').addEventListener('click', () => App.signAndApply({}));
+  $('#btn-demo').addEventListener('click', () => Demo.load());
+  $('#btn-clear').addEventListener('click', () => clearAll());
+  $('#btn-compare').addEventListener('click', () => Compare.open());
+  $('#btn-export').addEventListener('click', () => exportReport());
+  $('#btn-shortcuts').addEventListener('click', () => Dialogs.open($('#dlg-shortcuts')));
+  $('#btn-privacy').addEventListener('click', () => {
+    updatePrivacyMetrics();
+    Dialogs.open($('#dlg-privacy'));
+  });
+
+  dom.autoRegen.addEventListener('change', () => {
+    App.state.autoRegen = dom.autoRegen.checked;
+    Prefs.set('autoRegen', dom.autoRegen.checked);
+    if (dom.autoRegen.checked) App.signAndApply({ silent: true, auto: true });
+  });
+
+  $$('[data-theme-set]').forEach((btn) => btn.addEventListener('click', () => Theme.set(btn.dataset.themeSet)));
+
+  /* keyboard */
+  const byCode = new Map(SHORTCUTS.filter((s) => s.code).map((s) => [s.code, s]));
+  const isTyping = (node) => node && (node.tagName === 'TEXTAREA' || node.tagName === 'INPUT' || node.isContentEditable);
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); App.runVerify({ manual: true }); return; }
+    if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      const sc = byCode.get(e.code);
+      if (sc && sc.run) { e.preventDefault(); sc.run(); }
+      return;
+    }
+    if (e.key === '?' && !isTyping(e.target)) { e.preventDefault(); Dialogs.open($('#dlg-shortcuts')); }
+  });
+
+  /* shortcut list */
+  const scBody = $('#sc-body');
+  for (const sc of SHORTCUTS) {
+    scBody.append(el('tr', {},
+      el('td', { style: 'white-space:nowrap' }, ...sc.keys.flatMap((k, i) => [i ? ' + ' : '', el('span', { class: 'kbd' }, k)])),
+      el('td', {}, sc.label)));
+  }
+})();
+
+/* --- privacy metrics (measured, not asserted) ------------------------------ */
+function updatePrivacyMetrics() {
+  const node = $('#privacy-metrics');
+  let text = 'Resource Timing is unavailable in this browser, so the request count cannot be shown.';
+  try {
+    const entries = performance.getEntriesByType('resource');
+    const external = entries.filter((r) => {
+      try { return new URL(r.name, location.href).origin !== location.origin; } catch { return true; }
+    });
+    text = `Sub-resource requests made by this page: ${entries.length} (external: ${external.length}).`;
+  } catch { /* keep fallback */ }
+  node.textContent = text;
+  const footer = $('#perf-note');
+  if (footer) footer.textContent = text;
+}
+
+/* --- boot ------------------------------------------------------------------- */
+(function init() {
+  /* Browsers may restore form fields across a reload — start from nothing. */
+  App.dom.secretInput.value = '';
+  App.dom.keyInput.value = '';
+
+  Theme.paint();
+  Tabs.select(Prefs.get('tab', 'tab-overview'));
+
+  const auto = Prefs.get('autoRegen', false);
+  App.dom.autoRegen.checked = !!auto;
+  App.state.autoRegen = !!auto;
+
+  App.editors.encoded.paint();
+  App.editors.header.paint();
+  App.editors.payload.paint();
+  App.readEditors();
+  App.updateAlgUi();
+  App.render();
+  updatePrivacyMetrics();
+
+  if (!CryptoOps.hasSubtle) {
+    App.setVerify('unsupported', 'This browser does not expose crypto.subtle, so signatures cannot be checked or created here. Decoding and inspection still work.');
+    Toast.show('Web Crypto is unavailable — verification and signing are disabled.', 'danger', 6000);
+  }
+
+  /* First run starts with a locally generated, clearly labelled demo token. */
+  Demo.load();
+})();
+</script>
+</body>
+</html>
