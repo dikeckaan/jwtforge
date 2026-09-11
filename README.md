@@ -23,6 +23,13 @@ directly — it works with networking switched off.
 - Keys: plain-text or Base64URL HMAC secrets; PEM in PKCS#8, PKCS#1 or SEC1 form; X.509
   certificates; JWK and JWK Set (with `kid` selection). PKCS#1 → SPKI, SEC1 → PKCS#8 and
   certificate → SPKI conversions are done in-page, and a public half can be derived from a private key.
+- **Public and private keys sit side by side**, as a pair: the public half verifies, the private half
+  signs. When both are loaded jwtforge says whether they actually belong together — it reduces each to
+  its public JWK parameters, compares them exactly, and confirms the answer with a sign/verify round
+  trip over a random challenge. A mismatch is reported in the key panel *and* as a critical finding,
+  which is the usual explanation for "my signature suddenly stopped verifying".
+  Either half works alone: a public key verifies, a private key signs and its public half is derived
+  locally to verify.
 - Algorithm confusion is refused, not worked around: a PEM/JWK offered as an HMAC secret, a key type
   that disagrees with `alg`, a curve mismatch or a JWK whose own `alg` differs are all rejected with
   an explanation. `alg: none` can be inspected but never reports as authentic.
@@ -30,11 +37,17 @@ directly — it works with networking switched off.
   the maths can still be checked, and flagged as non-conforming.
 
 **Signing**
+- `New token` starts from a template and signs it immediately, minting a random 256-bit secret when
+  no key material is loaded — an encoder workflow, not just a decoder.
 - Edit the header or payload and regenerate the token, manually or with auto-regenerate.
   A clear notice appears whenever the decoded editors have drifted from the encoded token.
 - Generates throw-away RSA/EC test key pairs locally so no production key needs to be pasted.
 
 **Analysis**
+- A per-algorithm formula showing exactly what gets signed —
+  `HMAC-SHA-256(base64url(header) + "." + base64url(payload), shared secret)` — with the caveats that
+  matter for that algorithm (key-length guidance, raw `r‖s` for ECDSA, PSS salting).
+- `iat`, `nbf` and `exp` rendered in human form directly under the payload, colour-coded by state.
 - Lifetime timeline plotting `iat`, `nbf`, now and `exp`, with the token marked
   *not active yet* / *active* / *expiring soon* / *expired*.
 - Claims inspector separating JOSE header parameters, registered claims (RFC 7519), widely used
@@ -55,7 +68,8 @@ directly — it works with networking switched off.
 **UX**
 - Desktop split-pane with a draggable divider; panels stack on mobile.
 - Light, dark and system themes; keyboard shortcuts (`Alt+D` demo, `Alt+V` verify, `Alt+S` sign,
-  `Alt+F` format, `Alt+C` compare, `Alt+X` clear, `Alt+T` theme, `Alt+/` help, `Ctrl/⌘+Enter` verify).
+  `Alt+F` format, `Alt+C` compare, `Alt+N` new token, `Alt+X` clear, `Alt+T` theme, `Alt+/` help,
+  `Ctrl/⌘+Enter` verify).
 - A demonstration token is generated and signed locally at load, clearly labelled as such.
 
 ## Running it

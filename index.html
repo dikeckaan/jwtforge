@@ -394,6 +394,26 @@ select.input {
 .verify-box[data-state="invalid"]  { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: var(--danger-soft); }
 .verify-box[data-state="unsupported"], .verify-box[data-state="error"] { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warn-soft); }
 
+#keypair-status[data-state="match"]    { border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: var(--ok-soft); }
+#keypair-status[data-state="mismatch"] { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: var(--danger-soft); }
+#keypair-status[data-state="error"]    { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warn-soft); }
+
+.formula {
+  font-family: var(--mono); font-size: 12.1px; line-height: 1.7;
+  background: var(--bg-code); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 10px 12px;
+  overflow-x: auto; white-space: pre; color: var(--text-dim);
+}
+.formula .fn { color: var(--warn); font-weight: 600; }
+.formula .seg-h { color: var(--accent); }
+.formula .seg-p { color: var(--violet); }
+.formula .seg-k { color: var(--ok); }
+.formula .note { display: block; white-space: normal; margin-top: 6px; color: var(--text-muted); font-family: var(--sans); font-size: 11.8px; }
+
+.timechips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.timechips .chip { font-family: var(--mono); font-weight: 500; }
+.timechips .chip b { font-weight: 700; margin-right: 4px; }
+
 .key-wrap { position: relative; }
 .masked::placeholder { text-shadow: none; color: var(--text-muted); }
 .masked {
@@ -663,6 +683,7 @@ footer.site {
   <div class="topbar-spacer"></div>
 
   <div class="topbar-actions">
+    <button type="button" class="btn" id="btn-new" title="Start a new token from a template and sign it (Alt+N)">New token</button>
     <button type="button" class="btn" id="btn-demo" title="Load a freshly signed demonstration token (Alt+D)">Demo token</button>
     <button type="button" class="btn" id="btn-compare" title="Compare two tokens (Alt+C)">Compare</button>
     <button type="button" class="btn" id="btn-export" title="Download a JSON report (never includes keys or secrets)">Export report</button>
@@ -775,22 +796,42 @@ footer.site {
           <p class="hint" id="secret-meter">Secrets are held in memory only — never stored, never sent.</p>
         </div>
 
-        <!-- Asymmetric key -->
+        <!-- Asymmetric key pair -->
         <div class="field" id="key-field" hidden>
           <div class="row" style="justify-content:space-between">
-            <label class="lbl" for="key-input" id="key-label">Key material</label>
+            <span class="lbl">Key pair</span>
+            <button type="button" class="btn btn-xs" id="btn-genkey" title="Generate a throw-away key pair for testing">Generate test key pair</button>
+          </div>
+
+          <div class="status-strip" id="keypair-status" data-state="empty" role="status" aria-live="polite">
+            <span class="chip chip-muted" id="keypair-chip"><span class="dot"></span>No keys loaded</span>
+            <span class="status-detail" id="keypair-detail">The public key verifies; the private key signs. Paste either or both.</span>
+          </div>
+
+          <div class="field">
             <div class="row row-tight">
-              <button type="button" class="btn btn-xs" id="btn-key-toggle" aria-pressed="false">Show</button>
-              <button type="button" class="btn btn-xs" id="btn-genkey" title="Generate a throw-away key pair for testing">Generate test key pair</button>
+              <label class="lbl grow" for="public-key-input">Public key or certificate — verifies</label>
+              <button type="button" class="btn btn-xs" data-mask-toggle="public-key-input" aria-pressed="true">Hide</button>
             </div>
+            <textarea class="keyarea" id="public-key-input" spellcheck="false" autocomplete="off"
+                      placeholder="-----BEGIN PUBLIC KEY-----&#10;MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A...&#10;-----END PUBLIC KEY-----&#10;&#10;SPKI, PKCS#1, X.509 certificate, JWK or JWKS."></textarea>
           </div>
-          <div class="seg" role="group" aria-label="Key purpose" id="key-mode">
-            <button type="button" data-keymode="verify" aria-pressed="true">Public key / certificate (verify)</button>
-            <button type="button" data-keymode="sign" aria-pressed="false">Private key (sign)</button>
+
+          <div class="field">
+            <div class="row row-tight">
+              <label class="lbl grow" for="private-key-input">Private key — signs</label>
+              <button type="button" class="btn btn-xs" data-mask-toggle="private-key-input" aria-pressed="false">Show</button>
+            </div>
+            <textarea class="keyarea masked" id="private-key-input" spellcheck="false" autocomplete="off"
+                      placeholder="-----BEGIN PRIVATE KEY-----&#10;MIIEvQIBADANBgkqhkiG9w0BAQEFAASC...&#10;-----END PRIVATE KEY-----&#10;&#10;PKCS#8, PKCS#1, SEC1 or JWK."></textarea>
           </div>
-          <textarea class="keyarea masked" id="key-input" spellcheck="false" autocomplete="off"
-                    placeholder="-----BEGIN PUBLIC KEY-----&#10;MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A...&#10;-----END PUBLIC KEY-----&#10;&#10;PKCS#1, PKCS#8, SPKI, X.509 certificate, JWK or JWKS are all accepted."></textarea>
-          <p class="hint" id="key-hint">PEM, JWK or JWKS. Keys stay in this tab's memory and are cleared on reload.</p>
+
+          <p class="hint" id="key-hint">Keys live in this tab's memory only and are cleared on reload. With a private key alone, jwtforge derives its public half locally in order to verify.</p>
+        </div>
+
+        <div class="field">
+          <span class="lbl">How this signature is computed</span>
+          <div class="formula" id="sig-formula" aria-live="polite"></div>
         </div>
 
         <div class="row">
@@ -849,6 +890,7 @@ footer.site {
                     placeholder="{ &quot;sub&quot;: &quot;1234567890&quot;, &quot;exp&quot;: 1735689600 }"></textarea>
         </div>
         <p class="hint" id="payload-error" hidden></p>
+        <div class="timechips" id="payload-times"></div>
         <div class="notice notice-info" style="margin-top:2px">
           <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="12" cy="12" r="9.2"></circle><path d="M12 10.6v6M12 7.6h.01" stroke-linecap="round"></path>
@@ -1422,7 +1464,7 @@ const CryptoOps = (() => {
    * @param {object} material { mode, secret, secretIsB64, keyText, kid }
    * @param {'sign'|'verify'} usage
    */
-  async function resolveKey(alg, material, usage) {
+  async function resolveKey(alg, material, usage, opts = {}) {
     if (!hasSubtle) throw new KeyError('unsupported', 'This browser does not expose the Web Crypto API (crypto.subtle).');
     const spec = Algs.get(alg);
     if (!spec || spec.family === 'none') throw new KeyError('unsupported', `Algorithm "${alg}" cannot be used for ${usage}.`);
@@ -1432,7 +1474,7 @@ const CryptoOps = (() => {
     }
 
     if (spec.kind === 'secret') return resolveSecret(alg, spec, material, usage);
-    return resolveAsymmetric(alg, spec, material, usage);
+    return resolveAsymmetric(alg, spec, material, usage, opts);
   }
 
   async function resolveSecret(alg, spec, material, usage) {
@@ -1455,14 +1497,15 @@ const CryptoOps = (() => {
     return { key, info: { source: 'secret', type: 'oct', bytes: bytes.length } };
   }
 
-  async function resolveAsymmetric(alg, spec, material, usage) {
+  async function resolveAsymmetric(alg, spec, material, usage, opts = {}) {
+    const extractable = opts.extractable === true;
     const text = (material.keyText || '').trim();
     if (!text) {
       throw new KeyError('missing-key', usage === 'verify'
         ? `${alg} needs the public key (PEM, certificate or JWK) that matches the signing key.`
         : `${alg} needs a private key (PKCS#8, PKCS#1, SEC1 or JWK) to sign with.`);
     }
-    if (text.startsWith('{')) return resolveJwk(alg, spec, text, material.kid, usage);
+    if (text.startsWith('{')) return resolveJwk(alg, spec, text, material.kid, usage, extractable);
 
     const blocks = Der.parsePem(text);
     if (!blocks.length) {
@@ -1511,11 +1554,11 @@ const CryptoOps = (() => {
       const priv = await importOrFail(format, der, params, true, ['sign']);
       const jwk = await crypto.subtle.exportKey('jwk', priv);
       const pub = publicPartOfJwk(jwk);
-      const key = await crypto.subtle.importKey('jwk', pub, params, false, ['verify']);
+      const key = await crypto.subtle.importKey('jwk', pub, params, extractable, ['verify']);
       info.derivedPublic = true;
       return { key, info };
     }
-    const key = await importOrFail(format, der, params, false, [usage]);
+    const key = await importOrFail(format, der, params, extractable, [usage]);
     return { key, info };
   }
 
@@ -1536,7 +1579,7 @@ const CryptoOps = (() => {
     return out;
   }
 
-  async function resolveJwk(alg, spec, text, kid, usage) {
+  async function resolveJwk(alg, spec, text, kid, usage, extractable = false) {
     let parsed;
     try { parsed = JSON.parse(text); }
     catch (e) { throw new KeyError('bad-key', `Key field is not valid JSON: ${e.message}`); }
@@ -1569,7 +1612,7 @@ const CryptoOps = (() => {
     if (usage === 'sign') { material.key_ops = ['sign']; material.ext = true; }
     let key;
     try {
-      key = await crypto.subtle.importKey('jwk', material, Algs.importParams(alg), false, [usage]);
+      key = await crypto.subtle.importKey('jwk', material, Algs.importParams(alg), extractable, [usage]);
     } catch (e) {
       throw new KeyError('bad-key', `The browser rejected this JWK: ${e && e.message ? e.message : e}`);
     }
@@ -1617,6 +1660,44 @@ const CryptoOps = (() => {
     return { valid, note };
   }
 
+  /* --- key pair matching ------------------------------------------------ */
+
+  /** Reduce any accepted key form to the public JWK parameters it implies. */
+  async function publicJwkOf(alg, keyText) {
+    const { key, info } = await resolveKey(alg, { keyText }, 'verify', { extractable: true });
+    const jwk = await crypto.subtle.exportKey('jwk', key);
+    return { jwk, info };
+  }
+
+  /**
+   * Decide whether a public and a private key belong to the same pair.
+   * Both halves are reduced to their public parameters and compared exactly,
+   * then confirmed with a sign/verify round trip over a random challenge —
+   * agreement of the parameters is the proof; the round trip guards against
+   * a key the browser imported but cannot actually use.
+   */
+  async function comparePair(alg, publicText, privateText) {
+    const spec = Algs.get(alg);
+    if (!spec || spec.kind !== 'asymmetric') return { state: 'n/a' };
+
+    const fromPublic = await publicJwkOf(alg, publicText);
+    const fromPrivate = await publicJwkOf(alg, privateText);
+    const fields = spec.keyType === 'RSA' ? ['n', 'e'] : ['crv', 'x', 'y'];
+    const same = fields.every((f) => {
+      const a = fromPublic.jwk[f];
+      const b = fromPrivate.jwk[f];
+      return a !== undefined && a === b;
+    });
+    if (!same) return { state: 'mismatch', info: fromPublic.info };
+
+    const challenge = Codec.bytesToB64u(crypto.getRandomValues(new Uint8Array(24)));
+    const { key: signer } = await resolveKey(alg, { keyText: privateText }, 'sign');
+    const { key: verifier } = await resolveKey(alg, { keyText: publicText }, 'verify');
+    const sig = await sign(alg, signer, challenge);
+    const { valid } = await verify(alg, verifier, challenge, sig);
+    return { state: valid ? 'match' : 'mismatch', info: fromPublic.info, proven: valid };
+  }
+
   /* --- test key generation --------------------------------------------- */
 
   async function generateKeyPair(alg) {
@@ -1636,7 +1717,7 @@ const CryptoOps = (() => {
 
   const randomSecret = (bytes = 32) => Codec.bytesToB64u(crypto.getRandomValues(new Uint8Array(bytes)));
 
-  return { resolveKey, sign, verify, generateKeyPair, randomSecret, looksAsymmetric, hasSubtle };
+  return { resolveKey, sign, verify, generateKeyPair, randomSecret, looksAsymmetric, hasSubtle, publicJwkOf, comparePair };
 })();
 
 /* ------------------------------------------------------------------ §4 --
@@ -2337,7 +2418,11 @@ const Analysis = (() => {
     }
 
     /* key handling */
-    if (keyState && keyState.keyText && /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(keyState.keyText)) {
+    if (ctx.keyPair && ctx.keyPair.state === 'mismatch') {
+      add('danger', 'The loaded public and private keys are not a pair',
+        'Their public parameters differ, so anything signed with this private key will fail verification against this public key. Check that both halves came from the same generation step or key store entry.');
+    }
+    if (keyState && keyState.privateKeyText && /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(keyState.privateKeyText)) {
       add('warn', 'A private key is loaded in this tab',
         'It stays in memory and is never stored or transmitted, but avoid pasting production private keys into any tool. Generate a throw-away key pair for debugging instead — the button next to the key box does exactly that.');
     }
@@ -2737,9 +2822,12 @@ const App = (() => {
     secretB64: $('#secret-b64'),
     secretMeter: $('#secret-meter'),
     keyField: $('#key-field'),
-    keyInput: $('#key-input'),
-    keyLabel: $('#key-label'),
+    publicKey: $('#public-key-input'),
+    privateKey: $('#private-key-input'),
     keyHint: $('#key-hint'),
+    pairStatus: $('#keypair-status'),
+    pairChip: $('#keypair-chip'),
+    pairDetail: $('#keypair-detail'),
     autoRegen: $('#auto-regen'),
     syncNotice: $('#sync-notice'),
     headerError: $('#header-error'),
@@ -2763,8 +2851,8 @@ const App = (() => {
     payloadError: null,
     baseline: { header: '', payload: '' },
     verify: { state: 'idle', message: 'Decoded content is untrusted until a signature check succeeds.', alg: null, note: '' },
-    keyMode: 'verify',
     generatedPair: null,
+    keyPair: { state: 'empty', label: 'No keys loaded', detail: '' },
     autoRegen: false,
     verifySeq: 0,
     analysis: null,
@@ -2780,9 +2868,21 @@ const App = (() => {
   const material = () => ({
     secret: dom.secretInput.value,
     secretIsB64: dom.secretB64.checked,
-    keyText: dom.keyInput.value,
+    publicKeyText: dom.publicKey.value,
+    privateKeyText: dom.privateKey.value,
     kid: state.headerValue && typeof state.headerValue.kid === 'string' ? state.headerValue.kid : null,
   });
+
+  /**
+   * Pick the half of the key pair that the requested operation needs.
+   * Verification prefers the public key; with only a private key loaded the
+   * public half is derived locally rather than guessing.
+   */
+  function materialFor(usage) {
+    const m = material();
+    m.keyText = usage === 'sign' ? m.privateKeyText : (m.publicKeyText.trim() || m.privateKeyText);
+    return m;
+  }
 
   const selectedAlg = () => dom.algSelect.value;
   const tokenAlg = () => Jwt.algOf(state.parsed);
@@ -2792,12 +2892,13 @@ const App = (() => {
     const spec = Algs.get(alg);
     if (!spec) return false;
     if (spec.kind === 'secret') return dom.secretInput.value.length > 0;
-    if (spec.kind === 'asymmetric') return dom.keyInput.value.trim().length > 0;
+    if (spec.kind === 'asymmetric') return (dom.publicKey.value.trim() || dom.privateKey.value.trim()).length > 0;
     return false;
   }
 
   /* --- input handlers --------------------------------------------------- */
   function onEncodedInput(raw) {
+    Demo.banner(false);                       // the demo label stops applying once you type
     const { token, notes } = Jwt.normalizeInput(raw);
     if (token !== raw) editors.encoded.setValue(token);
     if (notes.length) {
@@ -2882,14 +2983,7 @@ const App = (() => {
     const kind = spec ? spec.kind : 'unknown';
     dom.secretField.hidden = kind !== 'secret';
     dom.keyField.hidden = kind !== 'asymmetric';
-    if (kind === 'asymmetric') {
-      dom.keyLabel.textContent = state.keyMode === 'sign'
-        ? 'Private key (PKCS#8, PKCS#1, SEC1 or JWK)'
-        : 'Public key, certificate or JWK';
-      dom.keyHint.textContent = state.keyMode === 'sign'
-        ? 'Used only to sign. Prefer a throw-away key pair over a production private key.'
-        : 'PEM, X.509 certificate, JWK or JWK Set. A private key also works — its public half is derived locally.';
-    }
+    if (kind === 'asymmetric') scheduleKeyPairCheck();
     renderSecretMeter();
 
     dom.algSupport.textContent = 'checking…';
@@ -3011,7 +3105,7 @@ const App = (() => {
 
     if (seq === state.verifySeq) { setVerify('checking', `Checking the ${alg} signature…`, { alg }); }
     try {
-      const { key, info } = await CryptoOps.resolveKey(alg, material(), 'verify');
+      const { key, info } = await CryptoOps.resolveKey(alg, materialFor('verify'), 'verify');
       const result = await CryptoOps.verify(alg, key, parsed.signingInput, parsed.signature.bytes || new Uint8Array(0));
       const detail = describeKeyInfo(info);
       if (result.valid) {
@@ -3042,6 +3136,73 @@ const App = (() => {
     if (info.derivedPublic) bits.push('public half derived from the private key');
     if (info.kidMismatch) bits.push('no kid match — first usable key used');
     return bits.join(', ');
+  }
+
+  /* --- key pair matching --------------------------------------------------- */
+  const PAIR_UI = {
+    empty:        { chip: 'chip-muted',  label: 'No keys loaded' },
+    'public-only':{ chip: 'chip-info',   label: 'Public key only' },
+    'private-only': { chip: 'chip-info', label: 'Private key only' },
+    checking:     { chip: 'chip-info',   label: 'Comparing…' },
+    match:        { chip: 'chip-ok',     label: 'Key pair matches' },
+    mismatch:     { chip: 'chip-danger', label: 'Keys do not match' },
+    error:        { chip: 'chip-warn',   label: 'Key problem' },
+  };
+
+  let pairTimer = null;
+  let pairSeq = 0;
+  let pairSignature = '';
+
+  function scheduleKeyPairCheck(force = false) {
+    const alg = editorAlg() || selectedAlg();
+    const sig = `${alg}|${dom.publicKey.value.trim()}|${dom.privateKey.value.trim()}`;
+    if (!force && sig === pairSignature) return;
+    pairSignature = sig;
+    clearTimeout(pairTimer);
+    pairTimer = setTimeout(runKeyPairCheck, 260);
+  }
+
+  function setPair(next, detail) {
+    state.keyPair = { state: next, label: (PAIR_UI[next] || PAIR_UI.empty).label, detail };
+    renderKeyPair();
+  }
+
+  function renderKeyPair() {
+    const ui = PAIR_UI[state.keyPair.state] || PAIR_UI.empty;
+    dom.pairStatus.dataset.state = state.keyPair.state;
+    dom.pairChip.className = `chip ${ui.chip}`;
+    clear(dom.pairChip);
+    dom.pairChip.append(el('span', { class: 'dot' }), document.createTextNode(ui.label));
+    dom.pairDetail.textContent = state.keyPair.detail;
+  }
+
+  /** Compare the two halves whenever both are present. */
+  async function runKeyPairCheck() {
+    const seq = ++pairSeq;
+    const alg = editorAlg() || selectedAlg();
+    const spec = Algs.get(alg);
+    const pub = dom.publicKey.value.trim();
+    const priv = dom.privateKey.value.trim();
+    const settle = (next, detail) => { if (seq === pairSeq) { setPair(next, detail); render(); } };
+
+    if (!spec || spec.kind !== 'asymmetric') return;
+    if (!pub && !priv) return settle('empty', 'The public key verifies; the private key signs. Paste either or both.');
+    if (pub && !priv) return settle('public-only', `Verification is available for ${alg}. Add the private key to sign new tokens.`);
+    if (!pub && priv) return settle('private-only', `Signing is available for ${alg}. jwtforge derives the public half locally when verifying, so no separate public key is required.`);
+
+    settle('checking', 'Checking whether these two keys belong to the same pair…');
+    try {
+      const result = await CryptoOps.comparePair(alg, pub, priv);
+      const shape = describeKeyInfo(result.info);
+      if (result.state === 'match') {
+        settle('match', `The public key is the public half of this private key${shape ? ` (${shape})` : ''}. Confirmed by comparing the key parameters and by a sign/verify round trip over a random challenge.`);
+      } else {
+        settle('mismatch', 'These two keys belong to different key pairs. Tokens signed with this private key will never verify against this public key.');
+      }
+    } catch (e) {
+      const msg = e instanceof KeyError ? `${e.message}${e.hint ? ` ${e.hint}` : ''}` : (e && e.message ? e.message : String(e));
+      settle('error', msg);
+    }
   }
 
   /* --- signing ----------------------------------------------------------- */
@@ -3076,7 +3237,7 @@ const App = (() => {
       return false;
     }
     try {
-      const { key } = await CryptoOps.resolveKey(alg, material(), 'sign');
+      const { key } = await CryptoOps.resolveKey(alg, materialFor('sign'), 'sign');
       const sig = await CryptoOps.sign(alg, key, signingInput);
       applySignedToken(`${signingInput}.${Codec.bytesToB64u(sig)}`);
       if (!auto) Toast.show(`Token signed with ${alg}.`, 'ok');
@@ -3113,7 +3274,8 @@ const App = (() => {
       payloadValue: state.payloadValue,
       headerText: editors.header.value,
       payloadText: editors.payload.value,
-      keyState: { secret: dom.secretInput.value, keyText: dom.keyInput.value },
+      keyState: { secret: dom.secretInput.value, privateKeyText: dom.privateKey.value, publicKeyText: dom.publicKey.value },
+      keyPair: state.keyPair,
       verify: state.verify,
       now: Time.nowSeconds(),
     });
@@ -3123,6 +3285,8 @@ const App = (() => {
     renderSizes();
     renderSync();
     renderSecretMeter();
+    Render.formula($('#sig-formula'), editorAlg() || tokenAlg() || selectedAlg(), state);
+    Render.payloadTimes($('#payload-times'), analysis);
     Render.overview(dom.overview, dom.timeline, analysis, state);
     Render.claims(dom.claims, analysis);
     Render.diagnostics(dom.diag, analysis);
@@ -3189,7 +3353,8 @@ const App = (() => {
   }
 
   return {
-    state, editors, dom, material, loadToken, refresh, render, runVerify, signAndApply,
+    state, editors, dom, material, materialFor, loadToken, refresh, render, runVerify, signAndApply,
+    scheduleKeyPairCheck, renderKeyPair,
     applyAlgFromSelect, syncAlgSelect, updateAlgUi, readEditors, selectedAlg, editorAlg, tokenAlg,
     fillFromSegment, setVerify,
   };
@@ -3352,6 +3517,70 @@ const Render = (() => {
     for (const card of analysis.diagnostics) node.append(stat(card.label, card.value, card.sub));
   }
 
+  /** Show, per algorithm, exactly what goes into the signature. */
+  function formula(node, alg, state) {
+    clear(node);
+    const spec = Algs.get(alg);
+    if (!alg) {
+      node.append(el('span', { class: 'note' }, 'Add an "alg" value to the header to see how its signature is produced.'));
+      return;
+    }
+    if (alg === 'none') {
+      node.append(
+        el('span', { class: 'fn' }, 'none'),
+        document.createTextNode('  →  the third segment stays empty\n'),
+        el('span', { class: 'note' }, 'Nothing is computed and nothing can be checked. An unsecured token proves only that somebody typed it.'));
+      return;
+    }
+    if (!spec) {
+      node.append(el('span', { class: 'note' }, `"${alg}" is not a JWS signature algorithm jwtforge can compute.`));
+      return;
+    }
+    const fnName = {
+      HMAC: `HMAC-${spec.hash}`,
+      'RSASSA-PKCS1-v1_5': `RSASSA-PKCS1-v1_5-${spec.hash}`,
+      'RSA-PSS': `RSASSA-PSS-${spec.hash}`,
+      ECDSA: `ECDSA-${spec.curve}-${spec.hash}`,
+    }[spec.family] || alg;
+    const keyLabel = spec.kind === 'secret' ? 'shared secret' : `${spec.keyType} private key`;
+
+    node.append(
+      el('span', { class: 'fn' }, fnName), document.createTextNode('(\n  base64url('),
+      el('span', { class: 'seg-h' }, 'header'), document.createTextNode(') + "." + base64url('),
+      el('span', { class: 'seg-p' }, 'payload'), document.createTextNode('),\n  '),
+      el('span', { class: 'seg-k' }, keyLabel), document.createTextNode('\n)'));
+
+    const notes = [];
+    if (spec.kind === 'secret') {
+      notes.push(`The same secret both signs and verifies, so everyone who can check a token can also mint one. RFC 7518 asks for at least ${spec.hashBytes} random bytes.`);
+    } else {
+      notes.push(`Signed with the ${spec.keyType} private key and verified with the matching public key — verifiers never need the private half.`);
+    }
+    if (spec.family === 'ECDSA') notes.push(`The result is ${spec.sigSize * 2} bytes of raw r‖s, not ASN.1 DER.`);
+    if (spec.family === 'RSA-PSS') notes.push(`PSS uses a ${spec.saltLength}-byte salt, so two signatures over the same input differ.`);
+    node.append(el('span', { class: 'note' }, notes.join(' ')));
+  }
+
+  /** The time claims, rendered where the payload is actually being read. */
+  function payloadTimes(node, analysis) {
+    clear(node);
+    const t = analysis.time;
+    const { iat, nbf, exp } = t.values;
+    if (iat === null && nbf === null && exp === null) return;
+    node.append(chipFor(t.tone, t.label));
+    const entries = [
+      ['iat', iat, 'muted'],
+      ['nbf', nbf, nbf !== null && analysis.now < nbf ? 'warn' : 'muted'],
+      ['exp', exp, exp === null ? 'muted' : analysis.now >= exp ? 'danger' : (exp - analysis.now <= Analysis.EXPIRING_SOON ? 'warn' : 'ok')],
+    ];
+    for (const [name, value, tone] of entries) {
+      if (value === null) continue;
+      const abs = Time.absolute(value);
+      node.append(el('span', { class: `chip chip-${tone}`, title: abs.iso },
+        el('b', {}, name), `${abs.local} · ${Time.relative(value - analysis.now)}`));
+    }
+  }
+
   function findings(node, analysis) {
     clear(node);
     if (!analysis.findings.length) {
@@ -3367,7 +3596,7 @@ const Render = (() => {
     }
   }
 
-  return { overview, timeline, claims, diagnostics, findings, stat, chipFor };
+  return { overview, timeline, claims, diagnostics, findings, formula, payloadTimes, stat, chipFor };
 })();
 
 /* --- token comparison ---------------------------------------------------- */
@@ -3565,7 +3794,6 @@ const Demo = (() => {
     App.dom.algSelect.value = 'HS256';
     App.dom.secretInput.value = SECRET;
     App.dom.secretB64.checked = false;
-    App.dom.keyInput.value = '';
 
     const signingInput = Jwt.signingInputFrom(header, payload);
     try {
@@ -3585,8 +3813,47 @@ const Demo = (() => {
   return { load, banner, SECRET };
 })();
 
+/* --- new token (encoder starting point) ----------------------------------- */
+async function newToken() {
+  const now = Time.nowSeconds();
+  let alg = App.editorAlg() || App.selectedAlg();
+  if (!Algs.get(alg) || alg === 'none') alg = 'HS256';
+  const spec = Algs.get(alg);
+
+  App.editors.header.setValue(Json5.pretty({ alg, typ: 'JWT' }));
+  App.editors.payload.setValue(Json5.pretty({
+    iss: 'https://issuer.example',
+    sub: 'user-123',
+    aud: 'api.example',
+    iat: now,
+    exp: now + 3600,
+    jti: Codec.bytesToB64u(crypto.getRandomValues(new Uint8Array(9))),
+  }));
+  App.dom.algSelect.value = alg;
+  App.readEditors();
+  App.syncAlgSelect();
+  Demo.banner(false);
+  App.dom.normalised.hidden = true;
+
+  /* Give HMAC tokens a strong secret rather than a memorable placeholder. */
+  let note = '';
+  if (spec.kind === 'secret' && !App.dom.secretInput.value) {
+    App.dom.secretB64.checked = true;
+    App.dom.secretInput.value = CryptoOps.randomSecret(32);
+    note = ' A fresh random 256-bit secret was generated for you (Base64URL).';
+  }
+  const signed = await App.signAndApply({ silent: true });
+  if (signed) Toast.show(`New ${alg} token created and signed.${note}`, 'ok', 4200);
+  else {
+    App.refresh({ verify: false });
+    Toast.show(`Template ready. Add ${spec.kind === 'secret' ? 'a secret' : 'a private key'} and press “Sign & regenerate”.`, 'info', 4200);
+  }
+  App.editors.payload.focus();
+}
+
 /* --- keyboard shortcuts --------------------------------------------------- */
 const SHORTCUTS = [
+  { keys: ['Alt', 'N'], code: 'KeyN', label: 'Start a new token from a template', run: () => newToken() },
   { keys: ['Alt', 'D'], code: 'KeyD', label: 'Load the demonstration token', run: () => Demo.load() },
   { keys: ['Alt', 'V'], code: 'KeyV', label: 'Verify the signature now', run: () => App.runVerify({ manual: true }) },
   { keys: ['Alt', 'S'], code: 'KeyS', label: 'Sign and regenerate from the editors', run: () => App.signAndApply({}) },
@@ -3618,7 +3885,10 @@ function clearAll() {
   App.editors.header.setValue('');
   App.editors.payload.setValue('');
   App.dom.secretInput.value = '';
-  App.dom.keyInput.value = '';
+  App.dom.publicKey.value = '';
+  App.dom.privateKey.value = '';
+  App.state.generatedPair = null;
+  App.scheduleKeyPairCheck(true);
   App.dom.normalised.hidden = true;
   Demo.banner(false);
   App.readEditors();
@@ -3668,10 +3938,11 @@ function clearAll() {
   /* algorithm + key material */
   dom.algSelect.addEventListener('change', () => App.applyAlgFromSelect());
 
-  const keyInputsChanged = () => { App.refresh({ verify: true }); };
+  const keyInputsChanged = () => { App.scheduleKeyPairCheck(); App.refresh({ verify: true }); };
   dom.secretInput.addEventListener('input', keyInputsChanged);
   dom.secretB64.addEventListener('change', keyInputsChanged);
-  dom.keyInput.addEventListener('input', keyInputsChanged);
+  dom.publicKey.addEventListener('input', keyInputsChanged);
+  dom.privateKey.addEventListener('input', keyInputsChanged);
 
   $('#btn-secret-toggle').addEventListener('click', (e) => {
     const shown = dom.secretInput.type === 'text';
@@ -3679,29 +3950,11 @@ function clearAll() {
     e.currentTarget.textContent = shown ? 'Show' : 'Hide';
     e.currentTarget.setAttribute('aria-pressed', String(!shown));
   });
-  $('#btn-key-toggle').addEventListener('click', (e) => {
-    const masked = dom.keyInput.classList.toggle('masked');
-    e.currentTarget.textContent = masked ? 'Show' : 'Hide';
-    e.currentTarget.setAttribute('aria-pressed', String(!masked));
-  });
-
-  $$('#key-mode [data-keymode]').forEach((btn) => btn.addEventListener('click', () => {
-    const mode = btn.dataset.keymode;
-    App.state.keyMode = mode;
-    $$('#key-mode [data-keymode]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-    /* If the box holds one half of a generated test pair, offer the other half. */
-    const pair = App.state.generatedPair;
-    if (pair) {
-      const current = dom.keyInput.value.trim();
-      const want = mode === 'sign' ? pair.privatePem : pair.publicPem;
-      const other = mode === 'sign' ? pair.publicPem : pair.privatePem;
-      if (current === other.trim()) {
-        dom.keyInput.value = want;
-        Toast.show(`Switched to the ${mode === 'sign' ? 'private' : 'public'} half of the generated test pair.`, 'ok', 2600);
-        App.refresh({ verify: true });
-      }
-    }
-    App.updateAlgUi();
+  $$('[data-mask-toggle]').forEach((btn) => btn.addEventListener('click', () => {
+    const field = document.getElementById(btn.dataset.maskToggle);
+    const masked = field.classList.toggle('masked');
+    btn.textContent = masked ? 'Show' : 'Hide';
+    btn.setAttribute('aria-pressed', String(!masked));
   }));
 
   $('#btn-genkey').addEventListener('click', async (e) => {
@@ -3715,8 +3968,10 @@ function clearAll() {
     try {
       const pair = await CryptoOps.generateKeyPair(alg);
       App.state.generatedPair = pair;
-      dom.keyInput.value = App.state.keyMode === 'sign' ? pair.privatePem : pair.publicPem;
-      Toast.show(`Throw-away ${alg} key pair generated in this tab — held in memory only. Switching between “private” and “public” swaps the halves for you.`, 'ok', 5200);
+      dom.publicKey.value = pair.publicPem;
+      dom.privateKey.value = pair.privatePem;
+      App.scheduleKeyPairCheck(true);
+      Toast.show(`Throw-away ${alg} key pair generated in this tab and loaded into both fields. It exists only in memory.`, 'ok', 5200);
       App.refresh({ verify: true });
     } catch (err) {
       Toast.show(`Key generation failed: ${err && err.message ? err.message : err}`, 'danger');
@@ -3729,6 +3984,7 @@ function clearAll() {
   /* actions */
   $('#btn-verify').addEventListener('click', () => App.runVerify({ manual: true }));
   $('#btn-sign').addEventListener('click', () => App.signAndApply({}));
+  $('#btn-new').addEventListener('click', () => newToken());
   $('#btn-demo').addEventListener('click', () => Demo.load());
   $('#btn-clear').addEventListener('click', () => clearAll());
   $('#btn-compare').addEventListener('click', () => Compare.open());
@@ -3790,7 +4046,8 @@ function updatePrivacyMetrics() {
 (function init() {
   /* Browsers may restore form fields across a reload — start from nothing. */
   App.dom.secretInput.value = '';
-  App.dom.keyInput.value = '';
+  App.dom.publicKey.value = '';
+  App.dom.privateKey.value = '';
 
   Theme.paint();
   Tabs.select(Prefs.get('tab', 'tab-overview'));
@@ -3804,6 +4061,7 @@ function updatePrivacyMetrics() {
   App.editors.payload.paint();
   App.readEditors();
   App.updateAlgUi();
+  App.renderKeyPair();
   App.render();
   updatePrivacyMetrics();
 
